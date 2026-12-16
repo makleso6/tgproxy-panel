@@ -259,8 +259,10 @@ export interface Node {
   tls_domain: string;
   /** Backup Fake-TLS domains; every key gets one more Fake-TLS link per domain. telemt only. */
   tls_domains: string[];
-  /** Port of the Fake-TLS listener. telemt only. */
+  /** Public port of the Fake-TLS listener. telemt only. */
   classic_port: number;
+  /** Absent on panels predating local HAProxy support. */
+  behind_haproxy?: boolean;
   /** Sponsor-channel tag from @MTProxybot, or empty. telemt only. */
   ad_tag: string;
   telemt_version: string;
@@ -303,6 +305,7 @@ export interface CreateNodeInput {
   engine?: NodeEngine;
   tls_domain?: string;
   classic_port?: number;
+  behind_haproxy?: boolean;
 }
 
 export interface PatchNodeInput {

@@ -26,7 +26,7 @@ vi.mock('./NodeSiteTab', () => ({ NodeSiteTab: () => <div data-testid="tab-site"
 vi.mock('./NodeBlocklist', () => ({ NodeBlocklist: () => <div data-testid="tab-blocklist" /> }));
 vi.mock('./NodeMaintenanceTab', () => ({ NodeMaintenanceTab: () => <div data-testid="tab-settings" /> }));
 
-function loaded(engine: 'telemt' | 'tproxy') {
+function loaded(engine: 'telemt' | 'tproxy', behindHAProxy = false) {
   vi.mocked(useNode).mockReturnValue({
     isLoading: false,
     isError: false,
@@ -38,7 +38,8 @@ function loaded(engine: 'telemt' | 'tproxy') {
       online: true,
       engine,
       tls_domain: 'ams1.example.com',
-      classic_port: 8443,
+      classic_port: behindHAProxy ? 443 : 8443,
+      behind_haproxy: behindHAProxy,
       telemt_version: '3.5.9',
       tproxy_version: '',
       agent_version: '2.14.0',
@@ -65,6 +66,13 @@ describe('NodeDetailPage tabs', () => {
     expect(screen.getByTestId('tab-overview')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Применить изменения/ })).toBeInTheDocument();
     expect(screen.getByText(':8443')).toBeInTheDocument();
+  });
+
+  it('explains why host-wide filtering is unavailable on the HAProxy host', () => {
+    loaded('telemt', true);
+    renderAt('/nodes/n1?section=blocklist');
+    expect(screen.queryByTestId('tab-blocklist')).toBeNull();
+    expect(screen.getByText(/другие сайты и SSH/)).toBeVisible();
   });
 
   it('leaves Настройки out on a tproxy server', () => {

@@ -31,6 +31,7 @@ type Params struct {
 	Engine                                          domain.Engine
 	WebUser, TLSDomain, TelemtVersion, TelemtSHA256 string
 	ClassicPort                                     int
+	BehindHAProxy                                   bool
 
 	PublicIP string
 
@@ -52,10 +53,17 @@ func (p Params) IsTelemt() bool { return p.Engine == domain.EngineTelemt }
 
 func (p Params) SharedHTTPS() bool { return p.IsTelemt() && p.ClassicPort == domain.SharedHTTPSPort }
 
-func (Params) PrivateHTTPSPort() int { return domain.PrivateHTTPSPort }
+func (p Params) PrivateHTTPSPort() int {
+	if p.BehindHAProxy {
+		return domain.HAProxyHTTPSPort
+	}
+	return domain.PrivateHTTPSPort
+}
+
+func (Params) HAProxyTelemtPort() int { return domain.HAProxyTelemtPort }
 
 // SysctlTuning drives the sysctl branch in the template; on unless NoSysctlTuning is set.
-func (p Params) SysctlTuning() bool { return !p.NoSysctlTuning }
+func (p Params) SysctlTuning() bool { return !p.BehindHAProxy && !p.NoSysctlTuning }
 
 // DefaultClassicPort matches the nodes.classic_port column default.
 const DefaultClassicPort = 8443
@@ -74,6 +82,9 @@ func sq(v string) string {
 var tmpl = template.Must(template.New("install").Funcs(template.FuncMap{"sq": sq}).Parse(scriptTmpl))
 
 func Render(p Params) (string, error) {
+	if p.BehindHAProxy && !p.SharedHTTPS() {
+		return "", errors.New("HAProxy requires telemt on shared 443")
+	}
 	if _, ok := p.Site["index.html"]; !ok {
 		return "", errors.New("site must contain index.html")
 	}

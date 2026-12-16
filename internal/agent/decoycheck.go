@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -13,7 +14,24 @@ import (
 	"time"
 )
 
-// verifyDecoy checks both Telemt's private listener and the public TLS front, without
+// The node may not be able to reach its own public address through cloud NAT.
+// Dial the same HAProxy frontend as the installer and keep the original SNI
+// and certificate verification. Plain HTTP origins retain their own address.
+func haProxyDecoyTransport(frontend string) *http.Transport {
+	return &http.Transport{
+		IdleConnTimeout: 90 * time.Second,
+		DialTLSContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, _, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			d := tls.Dialer{Config: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}
+			return d.DialContext(ctx, network, frontend)
+		},
+	}
+}
+
+// verifyDecoy checks both Telemt's private listener and the TLS front, without
 // credentials. A successful control API check alone does not prove the website is served.
 func (h *Handler) verifyDecoy(ctx context.Context, index []byte, managedHosts ...string) error {
 	cfg, _, err := h.tm.GetConfig(ctx)
@@ -28,10 +46,7 @@ func (h *Handler) verifyDecoy(ctx context.Context, index []byte, managedHosts ..
 	if host == "" {
 		return fmt.Errorf("decoy virtual host is missing")
 	}
-	client := h.decoyHTTP
-	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
-	}
+	client := h.decoyClient()
 	for _, endpoint := range []string{"http://127.0.0.1:18080/", "https://" + host + "/"} {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
@@ -58,10 +73,10 @@ func (h *Handler) verifyDecoy(ctx context.Context, index []byte, managedHosts ..
 }
 
 func (h *Handler) decoyClient() *http.Client {
-	if h.decoyHTTP == nil {
-		return &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	var client http.Client
+	if h.decoyHTTP != nil {
+		client = *h.decoyHTTP
 	}
-	client := *h.decoyHTTP
 	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	if client.Timeout == 0 {
 		client.Timeout = 10 * time.Second

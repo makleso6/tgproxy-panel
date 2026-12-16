@@ -148,6 +148,10 @@ func openAPIRequest(route APIRoute) map[string]any {
 		schema["required"] = []string{"name", "hostname", "acme_email"}
 		schema["properties"].(map[string]any)["engine"] = apiSchema{"type": "string", "enum": []string{"telemt", "tproxy"}, "default": "telemt"}
 		schema["properties"].(map[string]any)["classic_port"] = classicPortSchema(true)
+		schema["properties"].(map[string]any)["behind_haproxy"] = apiSchema{
+			"type": "boolean", "default": false,
+			"description": "Installation only. Requires Telemt and classic_port 443. Use existing HAProxy and Caddy, with Telemt behind HAProxy on loopback. Provision both frontends before installation.",
+		}
 	case "PATCH /nodes/{id}":
 		schema = openAPISchema(reflect.TypeOf(patchNodeReq{}))
 		schema["properties"].(map[string]any)["classic_port"] = classicPortSchema(false)

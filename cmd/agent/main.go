@@ -59,7 +59,8 @@ wait for it to report healthy, and roll back to the previous binary if it does n
 			hostname := fs.String("hostname", "", "telemt: public hostname of the node")
 			publicIP := fs.String("public-ip", "", "telemt: public IP used for the WEB vhost")
 			tlsDomain := fs.String("tls-domain", "", "telemt: Fake-TLS SNI domain (default: hostname)")
-			classicPort := fs.Int("classic-port", 8443, "telemt: Fake-TLS listener port")
+			classicPort := fs.Int("classic-port", 8443, "telemt: public Fake-TLS port")
+			behindHAProxy := fs.Bool("behind-haproxy", false, "telemt: use local HAProxy and externally managed Caddy on shared 443")
 			webUser := fs.String("web-user", "", "telemt: initial user name")
 			webSecret := fs.String("web-secret", "", "telemt: initial user secret (32 hex)")
 			siteSrc := fs.String("site-dir", "", "telemt: source directory copied into the decoy site")
@@ -74,10 +75,15 @@ wait for it to report healthy, and roll back to the previous binary if it does n
 			stateDir := fs.String("state-dir", agent.DefaultStateDir, "agent state directory")
 			_ = fs.Parse(os.Args[2:])
 
+			if *behindHAProxy && *engine != agent.EngineTelemt {
+				fmt.Fprintln(os.Stderr, "init-node: --behind-haproxy requires telemt")
+				os.Exit(2)
+			}
 			if *engine == agent.EngineTelemt {
 				tokenPath, err := agent.InitTelemtNode(context.Background(), agent.OSExec{}, agent.TelemtInitParams{
 					Hostname: *hostname, PublicIP: *publicIP, TLSDomain: *tlsDomain, ClassicPort: *classicPort,
-					WebUser: *webUser, WebSecret: *webSecret, SiteSrc: *siteSrc, NoSynlimit: *noSynlimit, NoTLSEmulation: *noTLSEmulation,
+					BehindHAProxy: *behindHAProxy,
+					WebUser:       *webUser, WebSecret: *webSecret, SiteSrc: *siteSrc, NoSynlimit: *noSynlimit, NoTLSEmulation: *noTLSEmulation,
 					ConfigPath: *telemtConfig, TokenPath: *telemtToken, UnitPath: *telemtUnit,
 					SiteDir: *telemtSite, DataDir: *telemtDataDir, Binary: *telemtBin, StateDir: *stateDir,
 				})

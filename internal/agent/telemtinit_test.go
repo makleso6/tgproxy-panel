@@ -73,6 +73,43 @@ func TestSharedHTTPSUsesPrivateCaddy(t *testing.T) {
 	}
 }
 
+func TestHAProxyKeepsPublicPortAndBindsOnlyLoopback(t *testing.T) {
+	p := telemtParams(t)
+	p.BehindHAProxy = true
+	if _, err := RenderTelemtConfig(p, "test"); err == nil {
+		t.Fatal("accepted HAProxy without shared 443")
+	}
+	p.ClassicPort = 443
+	if _, err := InitTelemtNode(t.Context(), &fakeExec{}, p); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := os.ReadFile(p.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		"public_port = 443\n[server]\nport = 18443\n", `proxy_protocol_trusted_cidrs = ["127.0.0.1/32"]`,
+		"ip = \"127.0.0.1\"\nport = 18443\nproxy_protocol = true",
+		"ip = \"127.0.0.1\"\nport = 18080\ntransport = \"web\"\nproxy_protocol = false",
+		"mask_port = 11443\nmask_proxy_protocol = 2", "inline_conntrack_control = false",
+		`public_addr = "203.0.113.7:443"`,
+	} {
+		if !strings.Contains(string(cfg), s) {
+			t.Errorf("missing %q", s)
+		}
+	}
+	if strings.Contains(string(cfg), "0.0.0.0") || strings.Contains(string(cfg), "synlimit") {
+		t.Fatal("shared host must not expose the listener or install nftables rules")
+	}
+	unit, err := os.ReadFile(p.UnitPath)
+	if err != nil || strings.Contains(string(unit), "CAP_NET_") {
+		t.Fatalf("unexpected privileges in the HAProxy service: %v", err)
+	}
+	if _, err := os.Stat(telemtConntrackDropinPath(p.UnitPath)); !os.IsNotExist(err) {
+		t.Fatal("external frontend should not install an iptables drop-in")
+	}
+}
+
 func TestInitTelemtNodeRendersConfigTokenUnitAndSite(t *testing.T) {
 	p := telemtParams(t)
 	ex := &fakeExec{}

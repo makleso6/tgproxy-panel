@@ -57,6 +57,9 @@ func NewHandler(cfg Config, ex Exec, log *slog.Logger) *Handler {
 	h := &Handler{recoveryPolicy: reliability.DefaultPolicy(), cfg: cfg, exec: ex, httpc: &http.Client{Timeout: 5 * time.Second}, log: log}
 	if cfg.Engine == EngineTelemt {
 		h.tm = telemt.New(cfg.TelemtAPI, cfg.TelemtAPIToken)
+		if cfg.BehindHAProxy {
+			h.decoyHTTP = &http.Client{Transport: haProxyDecoyTransport("127.0.0.2:443")}
+		}
 		if cfg.TelemtMetricsURL != "" {
 			h.tm.MetricsURL = cfg.TelemtMetricsURL
 		}

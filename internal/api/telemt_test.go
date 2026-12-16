@@ -25,6 +25,7 @@ type engineNodeResp struct {
 	Engine        string    `json:"engine"`
 	TLSDomain     string    `json:"tls_domain"`
 	ClassicPort   int       `json:"classic_port"`
+	BehindHAProxy bool      `json:"behind_haproxy"`
 	TelemtVersion string    `json:"telemt_version"`
 	Dirty         bool      `json:"dirty"`
 }
@@ -78,13 +79,15 @@ func TestCreateNodeEngineValidation(t *testing.T) {
 	c := h.Login("root", "pass-123456")
 
 	for name, body := range map[string]map[string]any{
-		"unknown engine": {"name": "x", "hostname": "e1.test", "acme_email": "a@b.co", "engine": "mtproto"},
-		"bad tls domain": {"name": "x", "hostname": "e2.test", "acme_email": "a@b.co", "tls_domain": "Not A Domain"},
-		"port too low":   {"name": "x", "hostname": "e3.test", "acme_email": "a@b.co", "classic_port": 444},
-		"HTTP port":      {"name": "x", "hostname": "http.test", "acme_email": "a@b.co", "classic_port": 80},
-		"tproxy shared":  {"name": "x", "hostname": "old.test", "acme_email": "a@b.co", "classic_port": 443, "engine": "tproxy"},
-		"wrong SNI":      {"name": "x", "hostname": "tls.test", "acme_email": "a@b.co", "classic_port": 443, "tls_domain": "another.test"},
-		"port too high":  {"name": "x", "hostname": "e4.test", "acme_email": "a@b.co", "classic_port": 70000},
+		"unknown engine":           {"name": "x", "hostname": "e1.test", "acme_email": "a@b.co", "engine": "mtproto"},
+		"bad tls domain":           {"name": "x", "hostname": "e2.test", "acme_email": "a@b.co", "tls_domain": "Not A Domain"},
+		"port too low":             {"name": "x", "hostname": "e3.test", "acme_email": "a@b.co", "classic_port": 444},
+		"HTTP port":                {"name": "x", "hostname": "http.test", "acme_email": "a@b.co", "classic_port": 80},
+		"tproxy shared":            {"name": "x", "hostname": "old.test", "acme_email": "a@b.co", "classic_port": 443, "engine": "tproxy"},
+		"wrong SNI":                {"name": "x", "hostname": "tls.test", "acme_email": "a@b.co", "classic_port": 443, "tls_domain": "another.test"},
+		"HAProxy on separate port": {"name": "x", "hostname": "ha.test", "acme_email": "a@b.co", "behind_haproxy": true},
+		"HAProxy on tproxy":        {"name": "x", "hostname": "ha.test", "acme_email": "a@b.co", "behind_haproxy": true, "engine": "tproxy"},
+		"port too high":            {"name": "x", "hostname": "e4.test", "acme_email": "a@b.co", "classic_port": 70000},
 	} {
 		resp := c.Post("/api/v1/nodes", body)
 		if resp.StatusCode != 422 {
@@ -136,6 +139,74 @@ func TestSharedHTTPSNode(t *testing.T) {
 	}
 	if !seen["tls"] || !seen["web"] || len(k.Links) != 2 {
 		t.Fatal("expected WEB and Fake-TLS links for the same public host on 443")
+	}
+}
+
+func TestNodeBehindHAProxyKeepsLayoutOnReinstall(t *testing.T) {
+	h := apitest.New(t)
+	h.CreateAdmin("root", "pass-123456", "owner")
+	c := h.Login("root", "pass-123456")
+	n, cmd := createEngineNode(t, c, map[string]any{
+		"name": "front", "hostname": "front.test", "acme_email": "a@b.co", "classic_port": 443, "behind_haproxy": true,
+	})
+	if !n.BehindHAProxy || n.ClassicPort != 443 {
+		t.Fatal("creation lost the public port or install mode")
+	}
+	path := "/api/v1/nodes/" + n.ID.String()
+	checkScript := func(cmd string) {
+		t.Helper()
+		p := regexp.MustCompile(`/api/v1/install/[^/]+\.sh`).FindString(cmd)
+		resp := h.Anonymous().Get(p)
+		defer func() { _ = resp.Body.Close() }()
+		script, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != 200 || !bytes.Contains(script, []byte("--behind-haproxy")) ||
+			!bytes.Contains(script, []byte("TGWP_BEHIND_HAPROXY=1")) || bytes.Contains(script, []byte("restart caddy")) {
+			t.Fatalf("wrong HAProxy installer: status %d, err %v", resp.StatusCode, err)
+		}
+	}
+	checkScript(cmd)
+	resp := c.Patch(path, map[string]any{"behind_haproxy": false})
+	_ = resp.Body.Close()
+	if resp.StatusCode != 400 {
+		t.Fatalf("mode must not be editable, got %d", resp.StatusCode)
+	}
+	resp = c.Put(path+"/blocklist", map[string]any{"revision": 0, "entries": []entryIn{{Prefix: "203.0.113.9"}}})
+	_ = resp.Body.Close()
+	if resp.StatusCode != 422 {
+		t.Fatalf("shared hosts must not accept a global IP blocklist, got %d", resp.StatusCode)
+	}
+	var list struct {
+		Supported *bool `json:"supported"`
+	}
+	c.JSON(c.Get(path+"/blocklist"), &list)
+	if list.Supported == nil || *list.Supported {
+		t.Fatal("shared host announced host-wide blocking")
+	}
+	var patched engineNodeResp
+	c.JSON(c.Patch(path, map[string]any{"public_ip": "192.0.2.77", "classic_port": 443}), &patched)
+	if !patched.BehindHAProxy || patched.PublicIP != "192.0.2.77" {
+		t.Fatal("updating the public IP changed the install mode")
+	}
+	var fresh struct {
+		Command string `json:"command"`
+	}
+	c.JSON(c.Get(path+"/install-command"), &fresh)
+	checkScript(fresh.Command)
+	var k keyTelemtResp
+	c.JSON(c.Post("/api/v1/keys", map[string]any{
+		"label": "test", "type": "PERSONAL", "carrier_mode": "https", "node_ids": []string{n.ID.String()},
+	}), &k)
+	seen := map[string]bool{}
+	for _, l := range k.Links {
+		switch l.Kind {
+		case "tls":
+			seen[l.Kind] = strings.HasPrefix(l.Tg, "tg://proxy?server=front.test&port=443&secret=ee")
+		case "web":
+			seen[l.Kind] = strings.HasPrefix(l.Tg, "tg://webproxy?server=front.test&secret=")
+		}
+	}
+	if !seen["tls"] || !seen["web"] || len(k.Links) != 2 {
+		t.Fatal("expected links using the public endpoint behind HAProxy")
 	}
 }
 

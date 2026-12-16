@@ -186,7 +186,9 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
           </div>
 
           {shared443 ? (
-            <p className="text-label text-mute">{t('nodes.shared_443_locked')}</p>
+            <p className="text-label text-mute">
+              {t('nodes.shared_443_locked')} {node.behind_haproxy && t('nodes.haproxy_route')}
+            </p>
           ) : (
             <AdvancedSettings
               label={t('nodes.field_extra_domains')}
@@ -280,7 +282,10 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
           )}
           <div className="flex items-center justify-between gap-3 bg-card px-4 py-3">
             <dt className="truncate text-label text-mute">{t('nodes.field_classic_port')}</dt>
-            <dd className="mono shrink-0 text-mono text-foreground">{node.classic_port}</dd>
+            <dd className="mono shrink-0 text-mono text-foreground">
+              {node.classic_port}
+              {node.behind_haproxy && ' · HAProxy'}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-3 bg-card px-4 py-3">
             <dt className="truncate text-label text-mute">{t('nodes.field_public_ip')}</dt>

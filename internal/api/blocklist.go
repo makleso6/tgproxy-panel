@@ -128,6 +128,10 @@ func (s *Server) handleGetNodeBlocklist(w http.ResponseWriter, r *http.Request) 
 	}
 	var live *nodedriver.FirewallStatus
 	var liveErr error
+	if n.BehindHaproxy {
+		writeJSON(w, 200, blocklistView(n, row, entries, nil, nodedriver.ErrUnsupportedFirewall))
+		return
+	}
 	if d, ok := s.driver.(nodedriver.FirewallDriver); ok {
 		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 		st, err := d.Firewall(ctx, n.ID, false, 0, nil)
@@ -154,6 +158,10 @@ func (s *Server) handlePutNodeBlocklist(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
 		badRequest(w, "invalid JSON")
+		return
+	}
+	if n.BehindHaproxy && len(in.Entries) > 0 {
+		validation(w, map[string]string{"entries": "host-wide IP blocking is unavailable behind HAProxy"})
 		return
 	}
 	raw := make([]string, len(in.Entries))

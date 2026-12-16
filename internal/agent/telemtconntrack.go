@@ -31,7 +31,7 @@ func writeTelemtConntrackDropin(unitPath string) (bool, error) {
 // ensureTelemtConntrackFix gives a node installed before the drop-in existed the same start, and
 // lets the telemt already running finish its cleanup on its next retry.
 func (h *Handler) ensureTelemtConntrackFix(ctx context.Context, unitPath string) error {
-	if h.cfg.Engine != EngineTelemt {
+	if h.cfg.Engine != EngineTelemt || h.cfg.BehindHAProxy {
 		return nil
 	}
 	if _, err := os.Stat(unitPath); err != nil {

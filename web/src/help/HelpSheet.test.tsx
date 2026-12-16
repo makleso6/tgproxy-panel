@@ -17,17 +17,17 @@ describe('HelpSheet', () => {
     render(<HelpSheet topic="nodes.create" open onOpenChange={vi.fn()} />);
 
     expect(await screen.findByText('Новый сервер')).toBeInTheDocument();
-    expect(screen.getByText(/A-запись домена, которая уже указывает/)).toBeInTheDocument();
+    expect(screen.getByText(/публичный IPv4 в A-записи домена/)).toBeInTheDocument();
     // A field, its example (mono) and its tip.
     expect(screen.getByText('Домен Fake-TLS')).toBeInTheDocument();
     expect(screen.getAllByText('ams1.example.com').length).toBeGreaterThan(0);
     expect(screen.getByText(/Чужой домен подходит только если это реальный сайт/)).toBeInTheDocument();
     // A note.
-    expect(screen.getByText(/Панель и сервер — разные серверы/)).toBeInTheDocument();
+    expect(screen.getByText(/Для существующего Caddy выберите режим за HAProxy/)).toBeInTheDocument();
     // The guide link follows the language.
     expect(screen.getByRole('link', { name: /руководстве/ })).toHaveAttribute(
       'href',
-      'https://github.com/greenpandorik/tgproxy-panel/blob/main/docs/setup.ru.md#6-подключение-сервера',
+      'https://github.com/makleso6/tgproxy-panel/blob/codex/faketls-443/docs/setup.ru.md#6-подключение-сервера',
     );
   });
 

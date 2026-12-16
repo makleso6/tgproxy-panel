@@ -6,6 +6,7 @@
 # TGProxy Panel
 
 > **This fork supports [shared TCP 443](docs/shared-443.md)** for Fake-TLS, WEB and the site on a new Telemt node.
+> Use a dedicated node or keep existing HTTPS sites on the same address with [HAProxy and Caddy](deploy/behind-haproxy).
 > Build the panel and agent from this branch. The one-line upstream installer downloads a different build.
 
 [![CI](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml)
@@ -60,9 +61,8 @@ and Russian.
 
 ## What you need
 
-- Two VPS with Ubuntu 22.04+ or Debian 12+: one for the panel and one for the proxy. The panel
-  is fine with 1 CPU and 1 GB of RAM. The proxy server needs ports 80 and 443, so it can't share
-  a VPS with the panel. You can add as many proxy servers later as you like.
+- The standard setup uses two Ubuntu 22.04+ or Debian 12+ VPS instances. The panel needs
+  1 CPU and 1 GB of RAM. A [shared 443 node](docs/shared-443.md) can coexist with other HTTPS sites.
 - A domain such as `example.com`, with DNS records that point at your servers.
 - SSH access to the servers as root.
 

@@ -58,6 +58,7 @@ func (s *Server) handleInstallScript(w http.ResponseWriter, r *http.Request) {
 		// The engine is fixed when the node is created and picks the script branch.
 		Engine: domain.Engine(n.Engine), WebUser: profiles[0].Name,
 		TLSDomain: n.TlsDomain, ClassicPort: int(n.ClassicPort), PublicIP: n.PublicIp,
+		BehindHAProxy: n.BehindHaproxy,
 		TelemtVersion: s.cfg.TelemtVersion, TelemtSHA256: s.cfg.TelemtSHA256,
 	})
 	if err != nil {

@@ -26,10 +26,13 @@ const (
 	KeyRevoked KeyStatus = "revoked"
 )
 
-// SharedHTTPSPort puts Telemt in front of Caddy at installation time.
+// SharedHTTPSPort is the public port for both shared layouts. A host with
+// HAProxy already owns its HTTPS stack, so use separate loopback sockets.
 const (
-	SharedHTTPSPort  = 443
-	PrivateHTTPSPort = 10443
+	SharedHTTPSPort   = 443
+	PrivateHTTPSPort  = 10443
+	HAProxyTelemtPort = 18443
+	HAProxyHTTPSPort  = 11443
 )
 
 type NodeStatus string

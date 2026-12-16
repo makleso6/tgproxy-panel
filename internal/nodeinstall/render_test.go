@@ -93,6 +93,45 @@ func sharedHTTPSParams() Params {
 	return p
 }
 
+func haproxyParams() Params {
+	p := sharedHTTPSParams()
+	p.BehindHAProxy = true
+	return p
+}
+
+func TestRenderBehindHAProxy(t *testing.T) {
+	p := haproxyParams()
+	out, err := Render(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"CLASSIC_PORT='443'", "ports=(18443 18080 9090 9091)", "--behind-haproxy", "TGWP_BEHIND_HAPROXY=1",
+		"systemctl is-active --quiet haproxy", "systemctl is-active --quiet caddy",
+		"$NODE_HOSTNAME:443:127.0.0.1:11443", "$NODE_HOSTNAME:443:127.0.0.2", "cmp -s - /var/lib/telemt/public/index.html",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("HAProxy script missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{
+		"/etc/caddy", "/usr/bin/caddy", "/etc/haproxy", "restart caddy", "reload caddy", "restart haproxy",
+		"/etc/sysctl.d", "nft -f", "systemctl -q enable nftables", "apt-get -qq", "caddy-stable.list", "CADDY_VERSION",
+	} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("shared host script contains %q", unwanted)
+		}
+	}
+	if strings.Index(out, "check_frontends") >= strings.Index(out, "STAGE=install") ||
+		strings.Index(out, "cmp -s - /var/lib/telemt/public") >= strings.Index(out, "step \"Registration\"") {
+		t.Fatal("check private certificate before installation and public response before registration")
+	}
+	p.ClassicPort = 8443
+	if _, err := Render(p); err == nil {
+		t.Fatal("HAProxy layout accepted a separate public port")
+	}
+}
+
 func TestRenderSharedHTTPS(t *testing.T) {
 	p := sharedHTTPSParams()
 	out, err := Render(p)
@@ -341,6 +380,11 @@ func writeScripts(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	scripts["shared"] = shared
+	behind, err := Render(haproxyParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts["haproxy"] = behind
 	for name, out := range scripts {
 		path := filepath.Join(dir, name+".sh")
 		if err := os.WriteFile(path, []byte(out), 0o600); err != nil {

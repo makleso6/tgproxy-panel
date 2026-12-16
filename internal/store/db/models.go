@@ -597,6 +597,7 @@ type Node struct {
 	DirtySince                  *time.Time  `json:"dirty_since"`
 	TelemtWebAppliedBasePath    string      `json:"telemt_web_applied_base_path"`
 	TelemtWebCapacity           pgtype.Int4 `json:"telemt_web_capacity"`
+	BehindHaproxy               bool        `json:"behind_haproxy"`
 }
 
 type NodeBlocklist struct {

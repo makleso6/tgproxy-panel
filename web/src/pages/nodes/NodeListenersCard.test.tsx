@@ -70,6 +70,13 @@ describe('NodeListenersCard', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  it('explains the existing HAProxy route and keeps the public port read-only', () => {
+    render(wrap(<NodeListenersCard node={{ ...node, classic_port: 443, behind_haproxy: true }} canEdit />));
+    expect(screen.getByText(/127.0.0.1:18443/)).toBeVisible();
+    expect(screen.getByLabelText('Fake-TLS port')).toHaveValue(443);
+    expect(screen.getByLabelText('Fake-TLS port')).toHaveAttribute('readonly');
+  });
+
   it('rejects anything but an IPv4 address before asking to confirm', async () => {
     render(wrap(<NodeListenersCard node={node} canEdit />));
     const ip = screen.getByLabelText('Public IP');

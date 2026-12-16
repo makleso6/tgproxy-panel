@@ -357,14 +357,28 @@ func (h *Handler) reconcileTelemtListeners(ctx context.Context, lg *applyLog, re
 	server, _ := cfg["server"].(map[string]any)
 	listeners, _ := server["listeners"].([]any)
 	idx := telemtFakeTLSListener(listeners)
-	var curPort uint32
+	var currentListener map[string]any
 	if idx >= 0 {
-		lm, _ := listeners[idx].(map[string]any)
-		curPort, _ = jsonNumber(lm["port"])
+		currentListener, _ = listeners[idx].(map[string]any)
 	}
+	curPort, _ := jsonNumber(currentListener["port"])
 
 	domainChanged := wantDomain != "" && wantDomain != curDomain
 	extraChanged := wantDomain != "" && !slices.Equal(wantExtra, curExtra)
+	if h.cfg.BehindHAProxy {
+		// The panel sends the public port for links and probes. Only the installer
+		// owns the private listener and its matching SNI route in this layout.
+		if (wantPort != 0 && wantPort != domain.SharedHTTPSPort) || domainChanged || extraChanged {
+			return false, errors.New("the public HAProxy endpoint is fixed at installation")
+		}
+		if idx < 0 || curPort != domain.HAProxyTelemtPort {
+			return false, errors.New("missing private Telemt listener for HAProxy")
+		}
+		if currentListener["ip"] != "127.0.0.1" || currentListener["proxy_protocol"] != true {
+			return false, errors.New("HAProxy requires a loopback Telemt listener with PROXY protocol")
+		}
+		return false, nil
+	}
 	portChanged := wantPort != 0 && wantPort != curPort
 	if !domainChanged && !extraChanged && !portChanged {
 		return false, nil

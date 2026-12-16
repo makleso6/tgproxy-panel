@@ -9,10 +9,12 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { HelpButton } from '@/help';
+import { SHARED_HTTPS_GUIDE } from '@/help/content';
 import { formatDateTime } from '@/lib/format';
 
 interface InstallCommandDialogProps {
   nodeId?: string;
+  behindHAProxy?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   command: string;
@@ -22,9 +24,18 @@ interface InstallCommandDialogProps {
 }
 
 const STEPS = ['nodes.install_step1', 'nodes.install_step2', 'nodes.install_step3'] as const;
+const HAPROXY_STEPS = ['nodes.install_step2', 'nodes.haproxy_route', 'nodes.haproxy_certificate'] as const;
 
 // The one line that turns a bare server into a node.
-export function InstallCommandDialog({ open, onOpenChange, command, expiresAt, regenerated, nodeId }: InstallCommandDialogProps) {
+export function InstallCommandDialog({
+  open,
+  onOpenChange,
+  command,
+  expiresAt,
+  regenerated,
+  nodeId,
+  behindHAProxy,
+}: InstallCommandDialogProps) {
   const { t, i18n } = useTranslation();
   const node = useNode(open ? (nodeId ?? '') : '');
   const health = useNodeHealth(nodeId ?? '', open && !!node.data?.online);
@@ -72,8 +83,13 @@ export function InstallCommandDialog({ open, onOpenChange, command, expiresAt, r
           )}
         </div>
 
+        {behindHAProxy && (
+          <a className="text-label underline" href={SHARED_HTTPS_GUIDE} target="_blank" rel="noreferrer">
+            {t('nodes.shared_443_guide')}
+          </a>
+        )}
         <ol className="space-y-2 border-t border-hairline pt-4">
-          {STEPS.map((step, i) => (
+          {(behindHAProxy ? HAPROXY_STEPS : STEPS).map((step, i) => (
             <li key={step} className="flex gap-2.5 text-body text-mute">
               {/* The counter takes the body size, not the mono one, so its
                   baseline sits on the step's first line. */}

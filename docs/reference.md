@@ -132,9 +132,10 @@ agent uses. The server install script sets up:
 | Port | Open to | What uses it |
 |---|---|---|
 | 80 | Internet | Caddy, certificate issuing |
-| 443 | Internet | Caddy by default. In [shared mode](shared-443.md) Telemt accepts Fake-TLS and forwards HTTPS to Caddy |
+| 443 | Internet | Caddy by default. In [shared mode](shared-443.md) Telemt accepts Fake-TLS and forwards HTTPS to Caddy. An optional HAProxy frontend routes other sites separately |
 | 8443 (the Fake-TLS port, `classic_port`) | Internet | Fake-TLS in separate-port mode only |
-| 10443 | Loopback only | Caddy in shared mode |
+| 10443 | Loopback only | Caddy on a dedicated shared-port node |
+| 18443, 11443 | Loopback only | Telemt and Caddy behind HAProxy |
 | 9090 | Loopback only | telemt metrics |
 | 9091 | Loopback only | telemt control API |
 | 18080 | Loopback only | telemt WEB listener behind Caddy |
@@ -150,7 +151,7 @@ matches, it uses the interface address when that address is public. If no addres
 found, the install stops before changing anything: enter the public IP in the panel and run the
 command again. You can correct the address later on the server's Settings tab.
 
-The server must be able to reach its own domain on port 443. telemt passes a Fake-TLS
+In shared mode Telemt sends HTTPS to the local Caddy. With a separate Fake-TLS port the server must be able to reach its own domain on port 443. Telemt passes a Fake-TLS
 connection with an unknown domain name on to the Fake-TLS domain on port 443, and that domain
 usually points at the server itself. Some hosting networks block a server from connecting to
 its own public address. Then such connections fail, and anyone probing the server gets an error

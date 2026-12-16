@@ -1445,6 +1445,83 @@ func TestTelemtReloadFailureRollsBack(t *testing.T) {
 	}
 }
 
+func TestHAProxyAgentLeavesHostServicesAlone(t *testing.T) {
+	env := map[string]string{
+		"TGWP_ENGINE": "telemt", "TGWP_BEHIND_HAPROXY": "1", "TGWP_TELEMT_API_TOKEN": "api",
+		"TGWP_PANEL_URL": "https://panel.test", "TGWP_TOKEN": "agent",
+	}
+	cfg, err := LoadConfig(func(k string) string { return env[k] })
+	if err != nil || !cfg.BehindHAProxy {
+		t.Fatalf("shared-host environment not loaded: %v", err)
+	}
+	ex := &fakeExec{}
+	h, path := caddyHandler(t, ex)
+	h.cfg.BehindHAProxy = cfg.BehindHAProxy
+	if err := h.ensureCaddyWebTuning(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ensureTelemtConntrackFix(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.enforceFirewall(t.Context(), []string{"203.0.113.1"}); err == nil {
+		t.Fatal("accepted host-wide blocking")
+	}
+	if err := h.enforceFirewall(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, services := range [][]string{nil, {"caddy"}, {"telemt", "caddy"}} {
+		rejected := false
+		h.TailLogs(t.Context(), &agentv1.TailLogsRequest{Services: services}, func(chunk *agentv1.LogChunk) error {
+			rejected = chunk.Done && chunk.Error != ""
+			return nil
+		})
+		if !rejected {
+			t.Errorf("shared service logs accessible: %v", services)
+		}
+	}
+	if len(ex.calls) != 0 {
+		t.Fatalf("unexpected host commands: %v", ex.calls)
+	}
+	env["TGWP_ENGINE"] = "tproxy"
+	if _, err := LoadConfig(func(k string) string { return env[k] }); err == nil {
+		t.Fatal("HAProxy enabled for an unsupported engine")
+	}
+}
+
+func TestHAProxyKeepsPrivateListenerDuringProfileSync(t *testing.T) {
+	h, _, ft := telemtHandler(t, &fakeExec{})
+	h.cfg.BehindHAProxy = true
+	ft.config["general"].(map[string]any)["links"].(map[string]any)["public_port"] = float64(443)
+	listeners := ft.config["server"].(map[string]any)["listeners"].([]any)
+	listeners[0] = map[string]any{"transport": "mtproxy", "ip": "127.0.0.1", "port": float64(18443), "proxy_protocol": true}
+	req := &agentv1.ApplyRequest{
+		ApplyProfiles: true, Profiles: profiles("node", secretNode, "alice", secretK1),
+		TlsDomain: "n1.example.com", ManagedWebHost: "n1.example.com", ClassicPort: 443, PublicIp: "203.0.113.7",
+	}
+	for _, secret := range []string{secretK1, secretK2, secretK2} {
+		req.Profiles[1].Secret = secret
+		res := h.Apply(t.Context(), req)
+		if !res.Ok || res.RestartedRelay {
+			t.Fatalf("unexpected restart or apply error: %s", res.Log)
+		}
+	}
+	_, _, patches, _ := ft.snapshot()
+	for _, patch := range patches {
+		if strings.Contains(patch, `"listeners"`) || strings.Contains(patch, `"public_port"`) {
+			t.Fatal("changed the fixed HAProxy listener during sync")
+		}
+	}
+	req.ClassicPort = 8443
+	if res := h.Apply(t.Context(), req); res.Ok {
+		t.Fatal("accepted a public port change")
+	}
+	req.ClassicPort = 443
+	listeners[0].(map[string]any)["proxy_protocol"] = false
+	if res := h.Apply(t.Context(), req); res.Ok {
+		t.Fatal("accepted a backend without PROXY protocol")
+	}
+}
+
 // C2: changing tls_domain/classic_port in the panel reaches the node.
 func TestTelemtApplyMovesTheFakeTLSListener(t *testing.T) {
 	ex := &fakeExec{}

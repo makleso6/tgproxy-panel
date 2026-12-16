@@ -183,7 +183,12 @@ export function NodeDetailPage() {
         {section === 'overview' && <NodeOverviewTab node={node} focus={focus} />}
         {section === 'proxy' && telemt && <NodeProxyTab node={node} canEdit={isWriter} />}
         {section === 'site' && <NodeSiteTab nodeId={node.id} />}
-        {section === 'blocklist' && <NodeBlocklist node={node} />}
+        {section === 'blocklist' &&
+          (node.behind_haproxy ? (
+            <p className="text-body text-mute">{t('nodes.haproxy_blocklist')}</p>
+          ) : (
+            <NodeBlocklist node={node} />
+          ))}
         {section === 'settings' && <NodeMaintenanceTab node={node} />}
       </section>
     </div>

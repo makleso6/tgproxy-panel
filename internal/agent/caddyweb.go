@@ -27,7 +27,7 @@ func tunedCaddyfile(cur string) (string, bool) {
 
 // ensureCaddyWebTuning moves a node's untouched installer Caddyfile to the WEB settings telemt documents.
 func (h *Handler) ensureCaddyWebTuning(ctx context.Context, path string) error {
-	if h.cfg.Engine != EngineTelemt {
+	if h.cfg.Engine != EngineTelemt || h.cfg.BehindHAProxy {
 		return nil
 	}
 	info, err := os.Stat(path)

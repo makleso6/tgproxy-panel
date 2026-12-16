@@ -77,10 +77,10 @@ describe('help content', () => {
 
   it('links each topic to the setup guide in the reader’s language', () => {
     expect(docsUrl('nodes.create', 'ru')).toBe(
-      'https://github.com/greenpandorik/tgproxy-panel/blob/main/docs/setup.ru.md#6-подключение-сервера',
+      'https://github.com/makleso6/tgproxy-panel/blob/codex/faketls-443/docs/setup.ru.md#6-подключение-сервера',
     );
     expect(docsUrl('nodes.create', 'en-US')).toBe(
-      'https://github.com/greenpandorik/tgproxy-panel/blob/main/docs/setup.en.md#6-adding-a-server',
+      'https://github.com/makleso6/tgproxy-panel/blob/codex/faketls-443/docs/setup.en.md#6-adding-a-server',
     );
   });
 });

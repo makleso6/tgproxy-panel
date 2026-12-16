@@ -144,6 +144,14 @@ func parseNftCounters(out []byte) (nftCounter, map[string]nftCounter, error) {
 }
 
 func (h *Handler) enforceFirewall(ctx context.Context, entries []string) error {
+	// This blocklist drops traffic before SNI routing, including SSH and
+	// unrelated HTTPS sites. A shared host must manage it outside the agent.
+	if h.cfg.BehindHAProxy {
+		if len(entries) != 0 {
+			return errors.New("host-wide IP blocking is unavailable behind HAProxy")
+		}
+		return nil
+	}
 	if err := os.MkdirAll(h.cfg.StateDir, 0o700); err != nil {
 		return err
 	}
@@ -242,6 +250,9 @@ func (h *Handler) firewallStatusLocked(ctx context.Context, perEntry bool) *agen
 }
 
 func (h *Handler) restoreFirewall(ctx context.Context) error {
+	if h.cfg.BehindHAProxy {
+		return nil
+	}
 	raw, err := os.ReadFile(h.firewallPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil

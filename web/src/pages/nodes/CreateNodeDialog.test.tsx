@@ -7,6 +7,7 @@ import { setLang } from '@/i18n';
 import { api } from '@/lib/api';
 import { clearDraft } from '@/lib/drafts';
 import { CreateNodeDialog } from './CreateNodeDialog';
+import { InstallCommandDialog } from './InstallCommandDialog';
 
 beforeEach(() => {
   setLang('en');
@@ -15,6 +16,29 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it('gives the correct ingress instructions immediately, before the node status arrives', () => {
+  vi.spyOn(api, 'get').mockImplementation(() => new Promise<never>(() => {}));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InstallCommandDialog
+        open
+        nodeId="node1"
+        behindHAProxy
+        onOpenChange={vi.fn()}
+        command="example"
+        expiresAt="2030-01-01T10:00:00Z"
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText(/127\.0\.0\.1:18443/)).toBeVisible();
+  expect(screen.getByText(/127\.0\.0\.1:11443/)).toBeVisible();
+  expect(screen.queryByText(/requires free TCP ports/)).toBeNull();
+  expect(screen.getByRole('link', { name: /test shared port 443/ })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/docs/shared-443.md'),
+  );
+});
 
 async function openWizard() {
   const user = userEvent.setup();
@@ -79,9 +103,45 @@ it('recognizes manual 443, rejects other privileged ports and preserves the sepa
   );
 });
 
+it('sends the HAProxy installation choice only for shared 443 and keeps it across wizard steps', async () => {
+  const user = await openWizard();
+  expect(screen.queryByRole('checkbox', { name: /HAProxy/ })).toBeNull();
+  await user.click(screen.getByRole('checkbox', { name: /Share port 443/ }));
+  await user.click(screen.getByRole('checkbox', { name: /HAProxy/ }));
+  expect(screen.getByText(/other HTTPS sites/)).toBeVisible();
+  expect(screen.queryByText(/fresh, dedicated/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('checkbox', { name: /HAProxy/ })).toBeChecked();
+  await user.click(screen.getByRole('button', { name: 'Create server' }));
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      '/api/v1/nodes',
+      expect.objectContaining({ engine: 'telemt', tls_domain: 'node1.test', classic_port: 443, behind_haproxy: true }),
+    ),
+  );
+});
+
+it('omits the HAProxy option after switching to a separate port', async () => {
+  const user = await openWizard();
+  const share = screen.getByRole('checkbox', { name: /Share port 443/ });
+  await user.click(share);
+  await user.click(screen.getByRole('checkbox', { name: /HAProxy/ }));
+  await user.click(share);
+  expect(screen.queryByRole('checkbox', { name: /HAProxy/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Create server' }));
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      '/api/v1/nodes',
+      expect.objectContaining({ classic_port: 8443, behind_haproxy: undefined }),
+    ),
+  );
+});
+
 it('omits Fake-TLS fields when switching to tproxy after selecting 443', async () => {
   const user = await openWizard();
   await user.click(screen.getByRole('checkbox', { name: /Share port 443/ }));
+  await user.click(screen.getByRole('checkbox', { name: /HAProxy/ }));
   await user.click(screen.getByRole('radio', { name: /^tproxy/ }));
   expect(screen.queryByRole('checkbox', { name: /Share port 443/ })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Create server' }));

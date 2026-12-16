@@ -6533,6 +6533,9 @@
                           "agent_version": {
                             "type": "string"
                           },
+                          "behind_haproxy": {
+                            "type": "boolean"
+                          },
                           "classic_port": {
                             "format": "int64",
                             "type": "integer"
@@ -6743,6 +6746,11 @@
                   "acme_email": {
                     "type": "string"
                   },
+                  "behind_haproxy": {
+                    "default": false,
+                    "description": "Installation only. Requires Telemt and classic_port 443. Use existing HAProxy and Caddy, with Telemt behind HAProxy on loopback. Provision both frontends before installation.",
+                    "type": "boolean"
+                  },
                   "classic_port": {
                     "default": 8443,
                     "description": "443 selects shared Fake-TLS and WEB on a new Telemt node. Omit tls_domain or use the node hostname.",
@@ -6814,6 +6822,9 @@
                         },
                         "agent_version": {
                           "type": "string"
+                        },
+                        "behind_haproxy": {
+                          "type": "boolean"
                         },
                         "classic_port": {
                           "format": "int64",
@@ -7369,6 +7380,9 @@
                     "agent_version": {
                       "type": "string"
                     },
+                    "behind_haproxy": {
+                      "type": "boolean"
+                    },
                     "classic_port": {
                       "format": "int64",
                       "type": "integer"
@@ -7658,6 +7672,9 @@
                     },
                     "agent_version": {
                       "type": "string"
+                    },
+                    "behind_haproxy": {
+                      "type": "boolean"
                     },
                     "classic_port": {
                       "format": "int64",

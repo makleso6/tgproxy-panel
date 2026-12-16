@@ -216,6 +216,8 @@ export function isHelpTopic(id: string): id is HelpTopic {
 }
 
 const DOCS_BASE = 'https://github.com/greenpandorik/tgproxy-panel/blob/main/docs';
+const FORK_DOCS = 'https://github.com/makleso6/tgproxy-panel/blob/codex/faketls-443/docs';
+export const SHARED_HTTPS_GUIDE = `${FORK_DOCS}/shared-443.md`;
 
 /** URL of the setup-guide section for a topic in the given language, or undefined when it has none. */
 export function docsUrl(topic: HelpTopic, lang: string): string | undefined {
@@ -223,5 +225,6 @@ export function docsUrl(topic: HelpTopic, lang: string): string | undefined {
   if (!section) return undefined;
   const isEn = lang.startsWith('en');
   const anchor = DOC_SECTIONS[section][isEn ? 'en' : 'ru'];
-  return `${DOCS_BASE}/setup.${isEn ? 'en' : 'ru'}.md#${anchor}`;
+  const base = section === 'install' || topic === 'nodes.listeners' ? FORK_DOCS : DOCS_BASE;
+  return `${base}/setup.${isEn ? 'en' : 'ru'}.md#${anchor}`;
 }

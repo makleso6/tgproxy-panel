@@ -2,6 +2,7 @@
 .github
 web/node_modules
 web/dist
+output
 data
 .superpowers
 .claude

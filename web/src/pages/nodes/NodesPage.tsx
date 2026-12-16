@@ -252,6 +252,7 @@ interface InstallResult {
   command: string;
   expires_at: string;
   nodeId: string;
+  behindHAProxy?: boolean;
 }
 
 // The fleet, in the order every list in the panel follows.
@@ -285,7 +286,12 @@ export function NodesPage() {
   const shownRollout = latest && (latest.status === 'running' || latest.status === 'failed') ? latest : undefined;
 
   const handleCreated = (result: CreateNodeResult) => {
-    setInstallResult({ command: result.install_command, expires_at: result.expires_at, nodeId: result.node.id });
+    setInstallResult({
+      command: result.install_command,
+      expires_at: result.expires_at,
+      nodeId: result.node.id,
+      behindHAProxy: result.node.behind_haproxy,
+    });
   };
 
   const addButton = isWriter && (
@@ -408,6 +414,7 @@ export function NodesPage() {
           open={!!installResult}
           onOpenChange={(open) => !open && setInstallResult(null)}
           nodeId={installResult.nodeId}
+          behindHAProxy={installResult.behindHAProxy}
           command={installResult.command}
           expiresAt={installResult.expires_at}
           regenerated={false}

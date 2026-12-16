@@ -1,0 +1,47 @@
+# Example only. Keep the existing site's handlers and unrelated listeners.
+{
+	servers 127.0.0.1:11443 {
+		protocols h1 h2
+		strict_sni_host on
+		listener_wrappers {
+			proxy_protocol {
+				allow 127.0.0.1/32
+				fallback_policy reject
+			}
+			tls
+		}
+	}
+	servers 127.0.0.1:443 {
+		protocols h1 h2
+		listener_wrappers {
+			proxy_protocol {
+				allow 127.0.0.1/32
+				fallback_policy reject
+			}
+			tls
+		}
+	}
+}
+
+http://telegram.example.org, http://www.example.org {
+	redir https://{host}{uri} 308
+}
+
+https://telegram.example.org:11443 {
+	bind 127.0.0.1
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy 127.0.0.1:18080 {
+		header_up X-Forwarded-For {remote_host}
+		flush_interval -1
+		stream_close_delay 5m
+	}
+}
+
+https://www.example.org {
+	bind 127.0.0.1
+	respond "independent HTTPS"
+}

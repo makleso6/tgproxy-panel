@@ -282,6 +282,12 @@
     "validation_classic_port": "Use 443 or a port from 1024 to 65535.",
     "validation_existing_port": "Use a port from 1024 to 65535. Only new servers can opt into shared port 443.",
     "shared_443": "Share port 443 between WEB and Fake-TLS",
+    "behind_haproxy": "Use existing HAProxy and Caddy",
+    "shared_443_guide": "How to set up and test shared port 443",
+    "haproxy_blocklist": "Host-wide IP blocking would also affect other sites and SSH. Manage the Telegram hostname separately in HAProxy.",
+    "haproxy_install": "Choose this when other HTTPS sites already use this server. Configure both services first using deploy/behind-haproxy. The installer leaves them running. You cannot switch modes after creation.",
+    "haproxy_route": "On the same TCP frontend, bind the interface address and 127.0.0.2 on port 443. Route only this hostname to 127.0.0.1:18443 with PROXY v2.",
+    "haproxy_certificate": "Before running the command, configure Caddy with a valid certificate on 127.0.0.1:11443 and forward to 127.0.0.1:18080. Keep the local ports private.",
     "shared_443_install": "Use a fresh, dedicated server with free ports 80 and 443 and no existing Caddy installation. Both proxies use the server hostname. You cannot switch modes after creation.",
     "shared_443_summary": "Fake-TLS, WEB and the site on {{host}}:443",
     "shared_443_locked": "Fake-TLS, WEB and the site share port 443 and the server hostname. The domain and port are fixed at creation. Backup domains are unavailable in this mode.",
@@ -1614,13 +1620,13 @@
         },
         "notes": {
           "1": "Applies run on their own every \"How often to apply changes\" (45 seconds by default). On a tproxy server every apply restarts the relay and drops live sessions; on a telemt server key changes go through the API without a restart.",
-          "2": "Servers and the panel must be separate servers: the proxy on a server takes ports 80 and 443.",
+          "2": "The standard stack uses ports 80 and 443 on separate machines for the panel and proxy. On a shared host prepare HAProxy and Caddy first.",
           "3": "A server that stays \"offline\" usually cannot reach the panel's address (PANEL_PUBLIC_URL). On the VPS: journalctl -u tgwp-agent -n 100."
         }
       },
       "nodes.create": {
         "title": "New server",
-        "intro": "Here you describe the VPS that will become a panel server. The panel installs nothing yet: after creation it hands you one command to run on that server as root. Prepare the VPS first: clean Ubuntu 22.04+ or Debian 12+, a public IPv4, ports 80 and 443 free, and an A record for the domain that already points at this server.",
+        "intro": "Create the server record, then run the command as root on Ubuntu 22.04+ or Debian 12+ x86_64. Point the hostname's A record at the public IPv4. Standard installation needs free ports 80 and 443. For a host with existing sites choose shared 443 behind HAProxy and set up routing first.",
         "fields": {
           "name": {
             "name": "Name",
@@ -1664,9 +1670,9 @@
           }
         },
         "notes": {
-          "1": "The panel and the server are different servers. On the panel's server ports 80/443 are taken by the panel itself.",
+          "1": "Use a separate machine for a standard installation. For existing Caddy sites choose HAProxy mode and dedicate a hostname to the proxy.",
           "2": "Order: A record → create the server here → run the command on the VPS → a minute later the server is \"online\". If the record came later, just run the same command again.",
-          "3": "On shared port 443, telemt forwards HTTPS to local Caddy at 127.0.0.1:10443. Keep 10443 closed to external connections."
+          "3": "For dedicated shared 443, Telemt forwards HTTPS to local port 10443. Behind HAProxy it listens on 18443 and forwards HTTPS to Caddy on 11443. Keep these ports local."
         }
       },
       "nodes.install": {
@@ -1684,12 +1690,12 @@
           },
           "preflight": {
             "name": "Pre-flight checks",
-            "what": "The script first checks: x86_64, systemd, that the panel is reachable from this server, the public IP, that the domain's A record points here, and that ports 80, 443 and the Fake-TLS port are free. A failed DNS or ports check shows a menu: [r] re-run, [c] continue anyway, [q] quit.",
+            "what": "Preflight checks the architecture, systemd, panel connectivity, DNS, IPv4 and ports. HAProxy mode checks local ports, the running HAProxy and Caddy services and the certificate on 127.0.0.1:11443.",
             "tip": "The most common stop is an A record that has not propagated yet or points elsewhere. Fix the record in another window and press r."
           },
           "installs": {
             "name": "What gets installed",
-            "what": "The installer verifies the telemt checksum and installs Caddy, tgwp-agent, the site and network settings. With shared port 443, Caddy handles HTTPS locally. The tproxy option installs tproxy-server, MTProxy, Caddy and the agent."
+            "what": "The installer checks the Telemt SHA-256 and installs the agent and site. Standard mode also configures Caddy and networking. Behind HAProxy you manage the existing services and host networking. The tproxy option installs tproxy-server, MTProxy, Caddy and the agent."
           },
           "regenerate": {
             "name": "Running it again",
@@ -1697,7 +1703,7 @@
           }
         },
         "notes": {
-          "1": "For a fresh install, use a dedicated Ubuntu 22.04+ or Debian 12+ x86_64 server with root access, public IPv4 and free ports 80 and 443. Do not install over an existing Caddy instance.",
+          "1": "Check Ubuntu 22.04+ or Debian 12+, x86_64, root access and public IPv4. For existing sites on ports 80 and 443, select HAProxy mode and configure Caddy beforehand.",
           "2": "Without a terminal (a cloud console that just runs the script) a failed check makes it exit. To continue anyway: curl … | sudo TGWP_SKIP_PREFLIGHT=1 bash.",
           "3": "The error message ends with the last 30 lines of the Caddy or telemt journal - the answer is usually there."
         }

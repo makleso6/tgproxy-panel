@@ -2,11 +2,12 @@
 -- that a caller which does not care about them (tests, fixtures) still gets the
 -- column defaults rather than an invalid enum value or a zero port.
 -- name: CreateNode :one
-INSERT INTO nodes (name, hostname, public_ip, acme_email, install_token_hash, install_token_expires, engine, tls_domain, classic_port, sort_order)
+INSERT INTO nodes (name, hostname, public_ip, acme_email, install_token_hash, install_token_expires, engine, tls_domain, classic_port, behind_haproxy, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6,
   COALESCE(sqlc.narg('engine')::node_engine, 'telemt'),
   COALESCE(sqlc.narg('tls_domain')::text, ''),
   COALESCE(sqlc.narg('classic_port')::int, 8443),
+  sqlc.arg('behind_haproxy'),
   (SELECT COALESCE(max(sort_order), 0) + 1 FROM nodes))
 RETURNING *;
 

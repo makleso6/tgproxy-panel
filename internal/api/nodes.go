@@ -40,6 +40,7 @@ type nodeJSON struct {
 	TLSDomain     string    `json:"tls_domain"`
 	TLSDomains    []string  `json:"tls_domains"`
 	ClassicPort   int       `json:"classic_port"`
+	BehindHAProxy bool      `json:"behind_haproxy"`
 	AdTag         string    `json:"ad_tag"`
 	TelemtVersion string    `json:"telemt_version"`
 	TelemtBuild   string    `json:"telemt_build"`
@@ -91,7 +92,7 @@ func (s *Server) nodeJSONWithCount(r *http.Request, n db.Node, count int64) node
 	out := nodeJSON{
 		ID: n.ID, Name: n.Name, Hostname: n.Hostname, PublicIP: n.PublicIp, ACMEEmail: n.AcmeEmail, Status: string(n.Status),
 		Online: s.driver != nil && s.driver.Online(n.ID), Engine: string(n.Engine), TLSDomain: n.TlsDomain, TLSDomains: n.TlsDomains,
-		ClassicPort: int(n.ClassicPort), AdTag: n.AdTag, TelemtVersion: n.TelemtVersion,
+		ClassicPort: int(n.ClassicPort), BehindHAProxy: n.BehindHaproxy, AdTag: n.AdTag, TelemtVersion: n.TelemtVersion,
 		TelemtBuild: n.TelemtBuild, TelemtUpdateAvailable: n.TelemtUpdateAvailable,
 		TelemtCapabilities:          json.RawMessage(n.TelemtCapabilities),
 		TelemtCapabilitiesCheckedAt: n.TelemtCapabilitiesCheckedAt,
@@ -170,13 +171,14 @@ func (s *Server) handleListNodes(w http.ResponseWriter, r *http.Request) {
 }
 
 type createNodeReq struct {
-	Name        string `json:"name"`
-	Hostname    string `json:"hostname"`
-	ACMEEmail   string `json:"acme_email"`
-	PublicIP    string `json:"public_ip"`
-	Engine      string `json:"engine"`
-	TLSDomain   string `json:"tls_domain"`
-	ClassicPort int    `json:"classic_port"`
+	Name          string `json:"name"`
+	Hostname      string `json:"hostname"`
+	ACMEEmail     string `json:"acme_email"`
+	PublicIP      string `json:"public_ip"`
+	Engine        string `json:"engine"`
+	TLSDomain     string `json:"tls_domain"`
+	ClassicPort   int    `json:"classic_port"`
+	BehindHAProxy bool   `json:"behind_haproxy"`
 }
 
 // defaultClassicPort is the Fake-TLS listener port telemt nodes get unless the operator picks another one.
@@ -253,6 +255,9 @@ func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 	if req.ClassicPort == domain.SharedHTTPSPort && req.TLSDomain != req.Hostname {
 		fields["tls_domain"] = "shared 443 requires the node hostname for the local HTTPS certificate"
 	}
+	if req.BehindHAProxy && (req.Engine != string(domain.EngineTelemt) || req.ClassicPort != domain.SharedHTTPSPort) {
+		fields["behind_haproxy"] = "requires telemt on shared port 443"
+	}
 	if msg := validatePublicIP(req.PublicIP); msg != "" {
 		fields["public_ip"] = msg
 	}
@@ -277,9 +282,10 @@ func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 		node, err = q.CreateNode(r.Context(), db.CreateNodeParams{
 			Name: req.Name, Hostname: req.Hostname, PublicIp: req.PublicIP, AcmeEmail: req.ACMEEmail,
 			InstallTokenHash: &hash, InstallTokenExpires: &exp,
-			Engine:      db.NullNodeEngine{NodeEngine: db.NodeEngine(req.Engine), Valid: true},
-			TlsDomain:   &req.TLSDomain,
-			ClassicPort: pgtype.Int4{Int32: int32(req.ClassicPort), Valid: true},
+			Engine:        db.NullNodeEngine{NodeEngine: db.NodeEngine(req.Engine), Valid: true},
+			TlsDomain:     &req.TLSDomain,
+			ClassicPort:   pgtype.Int4{Int32: int32(req.ClassicPort), Valid: true},
+			BehindHaproxy: req.BehindHAProxy,
 		})
 		if err != nil {
 			return err

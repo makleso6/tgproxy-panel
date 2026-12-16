@@ -211,6 +211,7 @@ export function NodeMaintenanceTab({ node }: { node: Node }) {
           open={!!installResult}
           onOpenChange={(open) => !open && setInstallResult(null)}
           nodeId={node.id}
+          behindHAProxy={node.behind_haproxy}
           command={installResult.command}
           expiresAt={installResult.expires_at}
           regenerated

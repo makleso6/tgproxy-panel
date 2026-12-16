@@ -28,14 +28,13 @@ when something goes wrong. The screenshots use demo data.
   root or sudo.
 - For development without Docker: Go 1.26+, Node 22+, PostgreSQL 16.
 
-The panel and a proxy cannot share one server, because a proxy server takes ports 80 and 443 for
-itself.
+The standard panel and proxy installers both claim ports 80 and 443. On a host with existing websites use [HAProxy mode](shared-443.md) with one HTTPS frontend.
 
 The installers do not open firewall ports. If your provider has a network firewall ("Firewall",
 "Security groups") or `ufw` is on, allow inbound TCP:
 
 - on the panel server: 22, 80 and 443;
-- on a proxy server: 22, 80, 443 and the Fake-TLS port, 8443 by default.
+- on a proxy server: 22, 80, 443 and the separate Fake-TLS port (default 8443) if selected.
 
 A proxy server needs outbound internet access: to the panel, to `github.com` (telemt and Caddy
 are downloaded from there) and to the Telegram datacenters.
@@ -295,9 +294,8 @@ Before you run the install, check three things:
 
 - The proxy server's domain has an A record pointing at its IP. The installer checks this before
   it installs anything, and without a correct record Caddy cannot get a certificate.
-- Ports 80 and 443 are open in the provider's firewall, plus the Fake-TLS port (8443 by default)
-  on a telemt server.
-- Nothing else is listening on those ports.
+- Ports 80 and 443 are open in the provider's firewall, plus the separate Fake-TLS port (default 8443) if selected.
+- On a dedicated node these ports are free. In [HAProxy mode](shared-443.md), configure both services and provision the certificate first.
 
 ### Add the server in the panel
 
@@ -317,7 +315,7 @@ On the "Server" step, fill in:
 On the "Proxy" step, pick the "Engine". Keep telemt for new servers; section 7 explains the
 difference. Under "Advanced: masking and ports" are the "Fake-TLS domain" (the hostname by
 default) and the "Fake-TLS port" (8443 by default, range 1024 to 65535).
-For one hostname you can also select [shared 443 for WEB and Fake-TLS](shared-443.md).
+For one hostname you can also select [shared 443 for WEB and Fake-TLS](shared-443.md). If other sites use this IP, configure HAProxy and Caddy first and select that option when creating the node.
 If in doubt, leave them alone. Press "Create server".
 
 ![Create server](screenshots/node-create-dialog.png)
@@ -335,7 +333,8 @@ Keep the panel window open. Connect to the proxy server over SSH and run the com
 curl -fsSL https://panel.example.com/api/v1/install/<token>.sh | sudo bash
 ```
 
-Depending on the engine, the script installs telemt, or `tproxy-server` (at a pinned commit) with
+Behind HAProxy, the script installs just telemt and the agent and uses the existing Caddy.
+The standard installation sets up telemt, or `tproxy-server` (at a pinned commit) with
 the official MTProxy, plus Caddy and the agent. It gets a certificate and registers the server
 with the panel. The panel window then changes from "Waiting for the server to connect…" to "Agent
 connected" and shows the "Full server check" and an "Open server" button. This usually takes a
@@ -355,10 +354,10 @@ The script starts with "Pre-flight checks" and prints one line per check:
 - `dns`: the server's A record points at that address.
 - `tls_domain`, on telemt only and only when the Fake-TLS domain differs from the hostname: that
   domain resolves. A failure here is only a warning.
-- `ports`: 80, 443 and the Fake-TLS port are free. Caddy or telemt left behind by an earlier run of
-  this same script are fine.
+- `ports` checks the listeners for the chosen mode. Services from the previous installation can keep their ports.
+- Behind HAProxy, the script also checks both services, the Caddy certificate and the private Telemt ports. These checks are mandatory even with `TGWP_SKIP_PREFLIGHT=1`.
 
-A failed `arch`, `systemd`, `panel` or `public_ip` check stops the script. A failed `dns` or `ports`
+A failed `arch`, `systemd`, `panel` or `public_ip` check stops the script. On a dedicated node a failed `dns` or `ports`
 check shows a menu:
 
 ```
@@ -473,7 +472,7 @@ the other engine, delete it from the panel, add it again with the other engine a
 
 The default engine: a single telemt process at a pinned version, plus Caddy.
 
-- Caddy terminates TLS on 443 or on local port 10443 in [shared mode](shared-443.md) and passes requests to
+- Caddy terminates TLS on 443 or on local port 10443 or 11443 in [shared mode](shared-443.md) and passes requests to
   telemt's loopback listener (`X-Forwarded-For`). telemt serves the cover site itself; Caddy
   serves nothing from disk. A request without a valid secret is therefore handled by the same
   process as a proxied one.
@@ -483,7 +482,7 @@ The default engine: a single telemt process at a pinned version, plus Caddy.
 - `tgwp-agent init-node --engine telemt` writes `/etc/telemt/telemt.toml`, the control-API token in
   `/etc/telemt/api.token` (0600), the unit `/etc/systemd/system/telemt.service` and the cover site
   in `/var/lib/telemt/public`.
-- An nftables table `tgwp_telemt` closes the internal ports to the outside.
+- An nftables table `tgwp_telemt` protects the internal ports on a dedicated node. Behind HAProxy, the host administrator owns the firewall.
 
 ### tproxy
 
@@ -494,14 +493,17 @@ installed by the upstream `deploy/install.sh`.
 
 | Port | What listens | Reachable from |
 |---|---|---|
-| 80, 443 | Caddy handles HTTP and certificates. Telemt owns TCP 443 in shared mode | the internet |
+| 80, 443 | Caddy handles HTTP and certificates. Telemt or HAProxy owns TCP 443 in shared mode | the internet |
 | `classic_port`, 8443 by default | Fake-TLS | the internet, telemt only. No extra port in shared mode |
-| 10443 | Caddy in shared mode | 127.0.0.1 only |
+| 10443 | Caddy on a dedicated shared-port node | 127.0.0.1 only |
+| 18443, 11443 | Telemt and Caddy behind HAProxy | 127.0.0.1 only |
 | 9090, 9091, 18080 | telemt metrics, control API and WEB listener | loopback only |
 
 A tproxy server exposes only 80 and 443.
 
-When the Fake-TLS domain is the server's own hostname (the default), the server must be able to
+In [shared mode](shared-443.md) Telemt sends HTTPS to the local Caddy. Behind HAProxy, the agent checks the hostname on the same frontend via `127.0.0.2:443`.
+
+With **separate ports**, when the Fake-TLS domain is the server's own hostname, the server must be able to
 reach its own public address on 443. telemt forwards a connection to the Fake-TLS port that names
 an unknown site to that domain, which is the server itself. Where NAT hairpinning or an egress
 policy stops a host from connecting to its own public address, masking fails without a word: a

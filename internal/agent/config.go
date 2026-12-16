@@ -30,7 +30,9 @@ type Config struct {
 	ReloadWait time.Duration
 
 	// Engine is EngineTProxy or EngineTelemt.
-	Engine                                                                                  string
+	Engine string
+	// BehindHAProxy is fixed at install. The panel still advertises 443.
+	BehindHAProxy                                                                           bool
 	TelemtAPI, TelemtAPIToken, TelemtConfigPath, TelemtSiteDir, TelemtBin, TelemtMetricsURL string
 }
 
@@ -59,6 +61,12 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Engine != EngineTProxy && cfg.Engine != EngineTelemt {
 		return cfg, fmt.Errorf("unknown TGWP_ENGINE %q (want %s or %s)", cfg.Engine, EngineTProxy, EngineTelemt)
+	}
+	if v := get("TGWP_BEHIND_HAPROXY", ""); v != "" {
+		if v != "1" || cfg.Engine != EngineTelemt {
+			return cfg, errors.New("TGWP_BEHIND_HAPROXY must be 1 on a telemt node or unset")
+		}
+		cfg.BehindHAProxy = true
 	}
 	if cfg.Engine == EngineTelemt && cfg.TelemtAPIToken == "" {
 		f := get("TGWP_TELEMT_API_TOKEN_FILE", DefaultTelemtTokenPath)

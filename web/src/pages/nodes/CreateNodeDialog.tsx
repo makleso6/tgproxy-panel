@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { HelpButton } from '@/help';
+import { SHARED_HTTPS_GUIDE } from '@/help/content';
 import { api, ApiError } from '@/lib/api';
 import { useDraft } from '@/lib/drafts';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,7 @@ const schema = z
     engine: z.enum(['telemt', 'tproxy']),
     tls_domain: z.string().trim().toLowerCase(),
     classic_port: z.coerce.number().int(),
+    behind_haproxy: z.boolean(),
   })
   // Keep the separate-port domain in the draft while sharing the hostname on 443.
   .transform((val) => (val.engine === 'telemt' && val.classic_port === 443 ? { ...val, tls_domain: val.hostname } : val))
@@ -75,6 +77,7 @@ const defaultValues: FormValues = {
   engine: 'telemt',
   tls_domain: '',
   classic_port: DEFAULT_CLASSIC_PORT,
+  behind_haproxy: false,
 };
 
 function EngineCards({ value, onChange }: { value: NodeEngine; onChange: (engine: NodeEngine) => void }) {
@@ -164,7 +167,7 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
   const resumeDraft = () => {
     if (!draft.draft) return;
     const saved = draft.draft.value;
-    reset(saved, { keepDefaultValues: true });
+    reset({ ...defaultValues, ...saved }, { keepDefaultValues: true });
     // A Fake-TLS domain that still mirrors the hostname keeps following it.
     tlsDomainEdited.current = saved.tls_domain !== saved.hostname.trim().toLowerCase();
     draft.dismiss();
@@ -181,6 +184,7 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
         engine: values.engine,
         tls_domain: telemt ? values.tls_domain : undefined,
         classic_port: telemt ? values.classic_port : undefined,
+        behind_haproxy: telemt && values.classic_port === 443 && values.behind_haproxy ? true : undefined,
       });
       draft.clear();
       closeAndReset();
@@ -197,7 +201,16 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
         return;
       }
       if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
-        const known = ['name', 'hostname', 'acme_email', 'public_ip', 'engine', 'tls_domain', 'classic_port'] as const;
+        const known = [
+          'name',
+          'hostname',
+          'acme_email',
+          'public_ip',
+          'engine',
+          'tls_domain',
+          'classic_port',
+          'behind_haproxy',
+        ] as const;
         for (const field of Object.keys(err.fields)) {
           if ((known as readonly string[]).includes(field)) {
             setError(field as (typeof known)[number], { message: err.fields[field] });
@@ -350,7 +363,21 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
                 {t('nodes.shared_443')}
               </label>
             )}
-            {shared443 && <p className="text-label text-warn">{t('nodes.shared_443_install')}</p>}
+            {shared443 && (
+              <div className="space-y-2 rounded-control border border-hairline p-3">
+                <label className="flex items-start gap-3 text-body">
+                  <input type="checkbox" className="mt-1 size-4 accent-primary" {...register('behind_haproxy')} />
+                  {t('nodes.behind_haproxy')}
+                </label>
+                <p className="text-label text-warn">
+                  {t(values.behind_haproxy ? 'nodes.haproxy_install' : 'nodes.shared_443_install')}
+                </p>
+                <a className="text-label underline" href={SHARED_HTTPS_GUIDE} target="_blank" rel="noreferrer">
+                  {t('nodes.shared_443_guide')}
+                </a>
+                {errors.behind_haproxy && <p className="text-label text-destructive">{errors.behind_haproxy.message}</p>}
+              </div>
+            )}
 
             {engine === 'telemt' && (
               <AdvancedSettings label={t('nodes.wizard_advanced')}>

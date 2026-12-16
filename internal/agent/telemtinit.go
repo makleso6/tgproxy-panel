@@ -50,7 +50,8 @@ type TelemtInitParams struct {
 	Hostname       string // public FQDN served by Caddy and used as the WEB vhost
 	PublicIP       string // concrete public IP; telemt needs it for web.vhosts.public_addr
 	TLSDomain      string // Fake-TLS SNI, normally the node's own hostname
-	ClassicPort    int    // Fake-TLS listener port
+	ClassicPort    int    // public Fake-TLS port
+	BehindHAProxy  bool
 	WebUser        string // initial telemt user (the node's own service key)
 	WebSecret      string // 32 hex chars
 	SiteSrc        string // optional directory whose contents become the decoy site
@@ -122,6 +123,9 @@ func (p TelemtInitParams) validate() error {
 	if p.ClassicPort == telemtWebListenPort {
 		return fmt.Errorf("classic port %d collides with the WEB listener", p.ClassicPort)
 	}
+	if p.BehindHAProxy && p.ClassicPort != domain.SharedHTTPSPort {
+		return errors.New("HAProxy requires shared 443")
+	}
 	if p.ClassicPort == domain.SharedHTTPSPort && p.TLSDomain != p.Hostname {
 		return errors.New("shared 443 requires the node hostname as the TLS domain")
 	}
@@ -158,9 +162,14 @@ show = []
 public_host = {{q .Hostname}}
 public_port = {{.ClassicPort}}
 [server]
-port = {{.ClassicPort}}
+port = {{.ListenPort}}
+{{if .BehindHAProxy}}proxy_protocol_trusted_cidrs = [{{q .LoopbackCIDR}}]
+{{end -}}
 metrics_listen = {{q .MetricsListen}}
 metrics_whitelist = [{{q .LoopbackCIDR}}]
+{{if .BehindHAProxy}}[server.conntrack_control]
+inline_conntrack_control = false
+{{end -}}
 [server.api]
 enabled = true
 listen = {{q .APIListen}}
@@ -168,9 +177,10 @@ whitelist = [{{q .LoopbackCIDR}}]
 auth_header = {{q .APIToken}}
 runtime_edge_enabled = true
 [[server.listeners]]
-ip = "0.0.0.0"
-port = {{.ClassicPort}}
-{{if .Synlimit}}synlimit = {{q .Synlimit}}
+ip = {{q .ListenIP}}
+port = {{.ListenPort}}
+{{if .BehindHAProxy}}proxy_protocol = true
+{{else if .Synlimit}}synlimit = {{q .Synlimit}}
 {{end}}[[server.listeners]]
 ip = {{q .WebListenIP}}
 port = {{.WebListenPort}}
@@ -235,7 +245,8 @@ const telemtUnitTemplate = `[Unit]
 Description=telemt proxy
 Wants=network-online.target
 After=network.target network-online.target
-{{if .SharedHTTPS}}Wants=caddy.service
+{{if .BehindHAProxy}}After=caddy.service haproxy.service
+{{else if .SharedHTTPS}}Wants=caddy.service
 After=caddy.service
 {{end}}
 [Service]
@@ -247,9 +258,10 @@ ExecStart={{.Binary}} {{.ConfigPath}}
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=1048576
-AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+{{if .BehindHAProxy}}CapabilityBoundingSet=
+{{else}}AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
-NoNewPrivileges=true
+{{end}}NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths={{.DataDir}} {{.ConfigDir}}
 ProtectHome=true
@@ -273,9 +285,14 @@ func RenderTelemtConfig(p TelemtInitParams, apiToken string) ([]byte, error) {
 	if p.NoSynlimit {
 		synlimit = ""
 	}
+	listenIP, listenPort, httpsPort := "0.0.0.0", p.ClassicPort, domain.PrivateHTTPSPort
+	if p.BehindHAProxy {
+		listenIP, listenPort, httpsPort = "127.0.0.1", domain.HAProxyTelemtPort, domain.HAProxyHTTPSPort
+	}
 	data := map[string]any{
 		"Synlimit": synlimit, "NoTLSEmulation": p.NoTLSEmulation,
-		"SharedHTTPS": p.ClassicPort == domain.SharedHTTPSPort, "PrivateHTTPSPort": domain.PrivateHTTPSPort,
+		"SharedHTTPS": p.ClassicPort == domain.SharedHTTPSPort, "PrivateHTTPSPort": httpsPort,
+		"BehindHAProxy": p.BehindHAProxy, "ListenIP": listenIP, "ListenPort": listenPort,
 		"Hostname": p.Hostname, "ClassicPort": p.ClassicPort, "TLSDomain": p.TLSDomain,
 		"WebUser": p.WebUser, "WebSecret": p.WebSecret, "PublicAddr": p.publicAddr(),
 		"SiteDir": p.SiteDir, "APIToken": apiToken,
@@ -327,16 +344,19 @@ func InitTelemtNode(ctx context.Context, ex Exec, p TelemtInitParams) (string, e
 	var unit strings.Builder
 	if err := telemtUnitTmpl.Execute(&unit, map[string]any{
 		"Account": TelemtServiceAccount, "Binary": p.Binary, "ConfigPath": p.ConfigPath,
-		"SharedHTTPS": p.ClassicPort == domain.SharedHTTPSPort,
-		"DataDir":     p.DataDir, "ConfigDir": filepath.Dir(p.ConfigPath),
+		"BehindHAProxy": p.BehindHAProxy,
+		"SharedHTTPS":   p.ClassicPort == domain.SharedHTTPSPort,
+		"DataDir":       p.DataDir, "ConfigDir": filepath.Dir(p.ConfigPath),
 	}); err != nil {
 		return "", err
 	}
 	if err := writeAtomic(p.UnitPath, []byte(unit.String()), 0o644); err != nil {
 		return "", err
 	}
-	if _, err := writeTelemtConntrackDropin(p.UnitPath); err != nil {
-		return "", err
+	if !p.BehindHAProxy {
+		if _, err := writeTelemtConntrackDropin(p.UnitPath); err != nil {
+			return "", err
+		}
 	}
 	if err := installTelemtSite(p.SiteSrc, p.SiteDir); err != nil {
 		return "", err
