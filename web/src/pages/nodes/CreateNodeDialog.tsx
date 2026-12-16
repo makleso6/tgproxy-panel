@@ -53,12 +53,14 @@ const schema = z
     tls_domain: z.string().trim().toLowerCase(),
     classic_port: z.coerce.number().int(),
   })
+  // Keep the separate-port domain in the draft while sharing the hostname on 443.
+  .transform((val) => (val.engine === 'telemt' && val.classic_port === 443 ? { ...val, tls_domain: val.hostname } : val))
   .superRefine((val, ctx) => {
     if (val.engine !== 'telemt') return;
     if (!HOSTNAME_RE.test(val.tls_domain) || !val.tls_domain.includes('.')) {
       ctx.addIssue({ code: 'custom', path: ['tls_domain'], message: 'hostname' });
     }
-    if (!Number.isInteger(val.classic_port) || val.classic_port < 1024 || val.classic_port > 65535) {
+    if (val.classic_port !== 443 && (val.classic_port < 1024 || val.classic_port > 65535)) {
       ctx.addIssue({ code: 'custom', path: ['classic_port'], message: 'range' });
     }
   });
@@ -147,6 +149,7 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
 
   const values = watch();
   const engine = values.engine;
+  const shared443 = engine === 'telemt' && Number(values.classic_port) === 443;
   const hostnameField = register('hostname');
 
   const draft = useDraft<FormValues>('node-create', values, { initial: defaultValues, open });
@@ -335,26 +338,47 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
             </div>
 
             {engine === 'telemt' && (
+              <label className="flex items-start gap-3 text-body">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 accent-primary"
+                  checked={shared443}
+                  onChange={(e) =>
+                    setValue('classic_port', e.target.checked ? 443 : DEFAULT_CLASSIC_PORT, { shouldValidate: true })
+                  }
+                />
+                {t('nodes.shared_443')}
+              </label>
+            )}
+            {shared443 && <p className="text-label text-warn">{t('nodes.shared_443_install')}</p>}
+
+            {engine === 'telemt' && (
               <AdvancedSettings label={t('nodes.wizard_advanced')}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
                   <div className="space-y-2">
                     <Label htmlFor="node-tls-domain">{t('nodes.field_tls_domain')}</Label>
-                    <Input
-                      id="node-tls-domain"
-                      className="mono"
-                      placeholder="node1.example.com"
-                      {...register('tls_domain', { onChange: () => (tlsDomainEdited.current = true) })}
-                      aria-invalid={!!errors.tls_domain}
-                    />
-                    <p className="text-label text-mute">{t('nodes.field_tls_domain_hint')}</p>
-                    {errors.tls_domain && <p className="text-label text-destructive">{t('nodes.validation_hostname')}</p>}
+                    {shared443 ? (
+                      <Input id="node-tls-domain" className="mono" readOnly value={values.hostname.trim().toLowerCase()} />
+                    ) : (
+                      <>
+                        <Input
+                          id="node-tls-domain"
+                          className="mono"
+                          placeholder="node1.example.com"
+                          {...register('tls_domain', { onChange: () => (tlsDomainEdited.current = true) })}
+                          aria-invalid={!!errors.tls_domain}
+                        />
+                        <p className="text-label text-mute">{t('nodes.field_tls_domain_hint')}</p>
+                        {errors.tls_domain && <p className="text-label text-destructive">{t('nodes.validation_hostname')}</p>}
+                      </>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="node-classic-port">{t('nodes.field_classic_port')}</Label>
                     <Input
                       id="node-classic-port"
                       type="number"
-                      min={1024}
+                      min={443}
                       max={65535}
                       className="mono w-28"
                       {...register('classic_port')}
@@ -367,8 +391,10 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
             )}
 
             {engine === 'telemt' && (
-              <p className="rounded-control bg-elevated p-3 text-label">
-                {t('nodes.wizard_proxy_summary', { port: values.classic_port })}
+              <p className="rounded-control bg-elevated p-3 text-label break-words">
+                {shared443
+                  ? t('nodes.shared_443_summary', { host: values.hostname.trim().toLowerCase() })
+                  : t('nodes.wizard_proxy_summary', { port: values.classic_port })}
               </p>
             )}
           </div>

@@ -274,12 +274,17 @@
     "field_engine": "Engine",
     "engine_telemt_desc": "One process: WEB and Fake-TLS. Per-user limits and traffic.",
     "engine_tproxy_desc": "The original relay + MTProxy pair.",
-    "engine_telemt_links": "Users on this server get two links: WEB (through the server’s site) and Fake-TLS (classic MTProto on its own port).",
+    "engine_telemt_links": "Users get two links, one for WEB and one for Fake-TLS.",
     "engine_tproxy_links": "Users on this server get the WEB link only.",
     "field_tls_domain": "Fake-TLS domain",
     "field_tls_domain_hint": "The domain Fake-TLS masks behind. Defaults to the server’s hostname.",
     "field_classic_port": "Fake-TLS port",
-    "validation_classic_port": "Port 1024 to 65535, except 80 and 443",
+    "validation_classic_port": "Use 443 or a port from 1024 to 65535.",
+    "validation_existing_port": "Use a port from 1024 to 65535. Only new servers can opt into shared port 443.",
+    "shared_443": "Share port 443 between WEB and Fake-TLS",
+    "shared_443_install": "Use a fresh, dedicated server with free ports 80 and 443 and no existing Caddy installation. Both proxies use the server hostname. You cannot switch modes after creation.",
+    "shared_443_summary": "Fake-TLS, WEB and the site on {{host}}:443",
+    "shared_443_locked": "Fake-TLS, WEB and the site share port 443 and the server hostname. The domain and port are fixed at creation. Backup domains are unavailable in this mode.",
     "field_acme_email": "Let's Encrypt e-mail",
     "field_public_ip": "Public IP",
     "field_public_ip_optional": "optional",
@@ -294,7 +299,7 @@
     "install_expires": "Valid until {{time}}",
     "install_step1": "A fresh Ubuntu 22.04+/Debian 12+ (x86_64) server, command run as root.",
     "install_step2": "The DNS A record for the hostname must already point at this server.",
-    "install_step3": "Ports 80 and 443, plus the Fake-TLS port on telemt (8443 by default), are open and not used by other services.",
+    "install_step3": "A fresh install requires free TCP ports 80 and 443. Open both in the firewall. If you chose a separate Fake-TLS port, open it too.",
     "install_regenerate_note": "The old install command stops working.",
     "install_show": "Show install command",
     "detail_apply_now": "Apply changes",
@@ -1631,7 +1636,7 @@
           },
           "engine": {
             "name": "Engine",
-            "what": "telemt (default) - one process: clients get both a WEB link (through the server's site on 443) and a regular Fake-TLS link on a separate port; per-key quotas, speed limits and traffic. tproxy - the classic tproxy-server + MTProxy pair: WEB links only, no per-key limits, every apply restarts the relay. The engine cannot be changed later - only by reinstalling the server.",
+            "what": "The default telemt engine serves WEB and Fake-TLS and tracks traffic and limits per key. The tproxy engine serves WEB links only, with no per-key limits. Applying tproxy settings restarts the relay. The engine is fixed at creation.",
             "tip": "Unless you have a reason to pick tproxy, keep telemt: it covers every official Telegram client and its WEB mode is the same."
           },
           "tls_domain": {
@@ -1642,9 +1647,9 @@
           },
           "classic_port": {
             "name": "Fake-TLS port",
-            "what": "telemt only. The port on which the server accepts classic MTProto (Fake-TLS) connections. 1024 to 65535; 80 and 443 belong to the server's web server. Default 8443.",
+            "what": "By default, telemt serves Fake-TLS on 8443. Use a separate port from 1024 to 65535 or share 443 with WEB and the site. Shared port 443 requires the server hostname.",
             "example": "8443",
-            "tip": "The port must be open in the VPS firewall and at the provider. It is baked into every Fake-TLS link, so changing it later means reissuing links."
+            "tip": "The mode is fixed at creation. Open the selected port in both the server and provider firewalls."
           },
           "acme_email": {
             "name": "E-mail for Let's Encrypt",
@@ -1661,7 +1666,7 @@
         "notes": {
           "1": "The panel and the server are different servers. On the panel's server ports 80/443 are taken by the panel itself.",
           "2": "Order: A record → create the server here → run the command on the VPS → a minute later the server is \"online\". If the record came later, just run the same command again.",
-          "3": "After install the server must be able to reach its own public address on port 443 (that is how Fake-TLS masking works). Check from the server itself: curl -sSI https://<server host>/ should return the site's response."
+          "3": "On shared port 443, telemt forwards HTTPS to local Caddy at 127.0.0.1:10443. Keep 10443 closed to external connections."
         }
       },
       "nodes.install": {
@@ -1684,7 +1689,7 @@
           },
           "installs": {
             "name": "What gets installed",
-            "what": "For telemt: the pinned telemt binary (sha256 verified), Caddy for TLS on 443, the tgwp-agent, the cover site, nftables rules, network sysctls (BBR, short keepalives). For tproxy: the pinned tproxy-server commit, the official MTProxy, Caddy and the agent. The script then waits up to two minutes for https://<host>/ to answer with a valid certificate and only then registers the server."
+            "what": "The installer verifies the telemt checksum and installs Caddy, tgwp-agent, the site and network settings. With shared port 443, Caddy handles HTTPS locally. The tproxy option installs tproxy-server, MTProxy, Caddy and the agent."
           },
           "regenerate": {
             "name": "Running it again",
@@ -1692,7 +1697,7 @@
           }
         },
         "notes": {
-          "1": "Server requirements: clean Ubuntu 22.04+ or Debian 12+, x86_64, root, public IPv4, ports 80 and 443 free. The script does not touch the firewall - open the ports yourself (for telemt, the Fake-TLS port too).",
+          "1": "For a fresh install, use a dedicated Ubuntu 22.04+ or Debian 12+ x86_64 server with root access, public IPv4 and free ports 80 and 443. Do not install over an existing Caddy instance.",
           "2": "Without a terminal (a cloud console that just runs the script) a failed check makes it exit. To continue anyway: curl … | sudo TGWP_SKIP_PREFLIGHT=1 bash.",
           "3": "The error message ends with the last 30 lines of the Caddy or telemt journal - the answer is usually there."
         }
@@ -1802,13 +1807,13 @@
           },
           "tls_domains": {
             "name": "Backup masking domains",
-            "what": "Extra domains the Fake-TLS port also masquerades as. Each one gives every key its own link, and the main link stays as it was. If a provider starts blocking the main domain by SNI, the user takes the link with another domain, with no need to reinstall the server. Saving restarts telemt but does not break links already handed out.",
+            "what": "Backup domains are available with a separate Fake-TLS port. Each domain adds another link. Saving restarts telemt and keeps existing links valid.",
             "example": "www.example.org",
             "tip": "Use real sites with HTTPS on 443 that the server can reach: telemt takes the TLS fingerprint of each domain at startup, and if one is unreachable the apply rolls back. Needs agent 2.9.2 or later."
           },
           "classic_port": {
             "name": "Fake-TLS port",
-            "what": "1024 to 65535, except 80 and 443 (taken by Caddy). Must be open in the firewall. Default 8443.",
+            "what": "Shared port 443 and the server hostname are fixed. Separate ports may change within 1024 to 65535. The default is 8443.",
             "example": "8443"
           },
           "public_ip": {

@@ -26,6 +26,12 @@ const (
 	KeyRevoked KeyStatus = "revoked"
 )
 
+// SharedHTTPSPort puts Telemt in front of Caddy at installation time.
+const (
+	SharedHTTPSPort  = 443
+	PrivateHTTPSPort = 10443
+)
+
 type NodeStatus string
 
 const (

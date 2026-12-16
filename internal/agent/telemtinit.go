@@ -122,6 +122,9 @@ func (p TelemtInitParams) validate() error {
 	if p.ClassicPort == telemtWebListenPort {
 		return fmt.Errorf("classic port %d collides with the WEB listener", p.ClassicPort)
 	}
+	if p.ClassicPort == domain.SharedHTTPSPort && p.TLSDomain != p.Hostname {
+		return errors.New("shared 443 requires the node hostname as the TLS domain")
+	}
 	if net.ParseIP(p.PublicIP) == nil {
 		return fmt.Errorf("invalid public ip %q", p.PublicIP)
 	}
@@ -179,7 +182,21 @@ web_trusted_proxy_cidrs = [{{q .LoopbackCIDR}}]
 tls_domain = {{q .TLSDomain}}
 mask = true
 unknown_sni_action = "mask"
-{{if .NoTLSEmulation}}tls_emulation = false
+{{if .SharedHTTPS}}mask_host = "127.0.0.1"
+mask_port = {{.PrivateHTTPSPort}}
+mask_proxy_protocol = 2
+# Allow long-lived WEB requests through the local HTTPS relay.
+mask_relay_max_bytes = 67108864
+mask_relay_timeout_ms = 300000
+mask_relay_idle_timeout_ms = 65000
+tls_fetch_scope = "fetch"
+{{end}}{{if .NoTLSEmulation}}tls_emulation = false
+{{end}}{{if .SharedHTTPS}}# Fetch the local certificate directly even when Telegram uses SOCKS5.
+[[upstreams]]
+type = "direct"
+scopes = "fetch"
+[[upstreams]]
+type = "direct"
 {{end}}[access.users]
 {{q .WebUser}} = {{q .WebSecret}}
 [web]
@@ -218,7 +235,9 @@ const telemtUnitTemplate = `[Unit]
 Description=telemt proxy
 Wants=network-online.target
 After=network.target network-online.target
-
+{{if .SharedHTTPS}}Wants=caddy.service
+After=caddy.service
+{{end}}
 [Service]
 Type=simple
 User={{.Account}}
@@ -256,6 +275,7 @@ func RenderTelemtConfig(p TelemtInitParams, apiToken string) ([]byte, error) {
 	}
 	data := map[string]any{
 		"Synlimit": synlimit, "NoTLSEmulation": p.NoTLSEmulation,
+		"SharedHTTPS": p.ClassicPort == domain.SharedHTTPSPort, "PrivateHTTPSPort": domain.PrivateHTTPSPort,
 		"Hostname": p.Hostname, "ClassicPort": p.ClassicPort, "TLSDomain": p.TLSDomain,
 		"WebUser": p.WebUser, "WebSecret": p.WebSecret, "PublicAddr": p.publicAddr(),
 		"SiteDir": p.SiteDir, "APIToken": apiToken,
@@ -307,7 +327,8 @@ func InitTelemtNode(ctx context.Context, ex Exec, p TelemtInitParams) (string, e
 	var unit strings.Builder
 	if err := telemtUnitTmpl.Execute(&unit, map[string]any{
 		"Account": TelemtServiceAccount, "Binary": p.Binary, "ConfigPath": p.ConfigPath,
-		"DataDir": p.DataDir, "ConfigDir": filepath.Dir(p.ConfigPath),
+		"SharedHTTPS": p.ClassicPort == domain.SharedHTTPSPort,
+		"DataDir":     p.DataDir, "ConfigDir": filepath.Dir(p.ConfigPath),
 	}); err != nil {
 		return "", err
 	}

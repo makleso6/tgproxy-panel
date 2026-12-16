@@ -132,8 +132,9 @@ agent uses. The server install script sets up:
 | Port | Open to | What uses it |
 |---|---|---|
 | 80 | Internet | Caddy, certificate issuing |
-| 443 | Internet | Caddy: the WEB proxy and the cover site |
-| 8443 (the Fake-TLS port, `classic_port`) | Internet | Fake-TLS |
+| 443 | Internet | Caddy by default. In [shared mode](shared-443.md) Telemt accepts Fake-TLS and forwards HTTPS to Caddy |
+| 8443 (the Fake-TLS port, `classic_port`) | Internet | Fake-TLS in separate-port mode only |
+| 10443 | Loopback only | Caddy in shared mode |
 | 9090 | Loopback only | telemt metrics |
 | 9091 | Loopback only | telemt control API |
 | 18080 | Loopback only | telemt WEB listener behind Caddy |
@@ -325,7 +326,7 @@ in the page address. "Add server" opens a three-step wizard:
 1. Server: a name, the domain, an e-mail for the Let's Encrypt certificate and, if needed, the
    public IP. "Check DNS" shows where the domain points right now.
 2. Proxy: the engine and, under "Advanced: masking and ports", the Fake-TLS domain (the server's
-   domain by default) and the Fake-TLS port (8443 by default; 1024 to 65535, except 80 and 443).
+   domain by default) and the Fake-TLS port (8443 by default, 1024 to 65535 or [shared 443](shared-443.md) on creation).
 3. Install: the one-time install command. The window follows the agent until it connects.
 
 "Update telemt…" on the same page updates several servers in a row (see

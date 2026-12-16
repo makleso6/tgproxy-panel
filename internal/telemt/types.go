@@ -222,6 +222,7 @@ type UpstreamDc struct {
 // Upstream is one route to Telegram as telemt's upstream health check sees it.
 type Upstream struct {
 	RouteKind          string       `json:"route_kind"`
+	Scopes             string       `json:"scopes"`
 	Healthy            bool         `json:"healthy"`
 	Fails              int          `json:"fails"`
 	LastCheckAgeSecs   int64        `json:"last_check_age_secs"`

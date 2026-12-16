@@ -50,6 +50,10 @@ func (Params) CaddySHA256() string { return CaddySHA256 }
 // IsTelemt drives the engine branch in the template.
 func (p Params) IsTelemt() bool { return p.Engine == domain.EngineTelemt }
 
+func (p Params) SharedHTTPS() bool { return p.IsTelemt() && p.ClassicPort == domain.SharedHTTPSPort }
+
+func (Params) PrivateHTTPSPort() int { return domain.PrivateHTTPSPort }
+
 // SysctlTuning drives the sysctl branch in the template; on unless NoSysctlTuning is set.
 func (p Params) SysctlTuning() bool { return !p.NoSysctlTuning }
 
@@ -85,6 +89,9 @@ func Render(p Params) (string, error) {
 		}
 		if p.TLSDomain == "" {
 			p.TLSDomain = p.Hostname
+		}
+		if p.SharedHTTPS() && p.TLSDomain != p.Hostname {
+			return "", errors.New("shared 443 requires the node hostname as the TLS domain")
 		}
 		if p.ClassicPort <= 0 || p.ClassicPort > 65535 {
 			p.ClassicPort = DefaultClassicPort

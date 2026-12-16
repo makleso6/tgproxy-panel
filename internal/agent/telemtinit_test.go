@@ -38,6 +38,41 @@ func telemtParams(t *testing.T) TelemtInitParams {
 	}
 }
 
+func TestSharedHTTPSUsesPrivateCaddy(t *testing.T) {
+	p := telemtParams(t)
+	p.ClassicPort = 443
+	if _, err := InitTelemtNode(t.Context(), &fakeExec{}, p); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := os.ReadFile(p.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"public_port = 443\n", "[[server.listeners]]\nip = \"0.0.0.0\"\nport = 443\n",
+		"ip = \"127.0.0.1\"\nport = 18080\ntransport = \"web\"",
+		"mask_host = \"127.0.0.1\"\nmask_port = 10443\nmask_proxy_protocol = 2",
+		"tls_fetch_scope = \"fetch\"", "scopes = \"fetch\"\n[[upstreams]]\ntype = \"direct\"",
+	} {
+		if !strings.Contains(string(cfg), want) {
+			t.Errorf("missing shared HTTPS setting %q", want)
+		}
+	}
+	unit, err := os.ReadFile(p.UnitPath)
+	if err != nil || !strings.Contains(string(unit), "After=caddy.service") {
+		t.Errorf("expected Caddy before Telemt: %v", err)
+	}
+	p.TLSDomain = "other.test"
+	if _, err := RenderTelemtConfig(p, "test"); err == nil {
+		t.Fatal("accepted a name without a certificate on the private listener")
+	}
+	p.ClassicPort = 8443
+	normal, err := RenderTelemtConfig(p, "test")
+	if err != nil || strings.Contains(string(normal), "mask_host") || strings.Contains(string(normal), "tls_fetch_scope") {
+		t.Fatalf("unexpected local HTTPS settings on a normal node: %v", err)
+	}
+}
+
 func TestInitTelemtNodeRendersConfigTokenUnitAndSite(t *testing.T) {
 	p := telemtParams(t)
 	ex := &fakeExec{}

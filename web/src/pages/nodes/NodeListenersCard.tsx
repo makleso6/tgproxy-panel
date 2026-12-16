@@ -58,9 +58,6 @@ const schema = z
     if (extra.length > MAX_EXTRA_DOMAINS || !extra.every(isHostname)) {
       ctx.addIssue({ code: 'custom', path: ['tls_domains'], message: 'extra_domains' });
     }
-    if (!Number.isInteger(val.classic_port) || val.classic_port < 1024 || val.classic_port > 65535) {
-      ctx.addIssue({ code: 'custom', path: ['classic_port'], message: 'range' });
-    }
     // Empty stays allowed (the installer fills it in); anything else must be one IPv4.
     if (val.public_ip !== '' && !IPV4_RE.test(val.public_ip)) {
       ctx.addIssue({ code: 'custom', path: ['public_ip'], message: 'ipv4' });
@@ -85,6 +82,7 @@ const valuesOf = (node: Node): FormValues => ({
 // The telemt node's addresses: the public IP it is reachable at, and the Fake-TLS listener.
 export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: boolean }) {
   const { t } = useTranslation();
+  const shared443 = node.classic_port === 443;
   const patchNode = usePatchNode(node.id);
   const registrationSecret = useNodeRegistrationSecret(node.id, canEdit);
   const [pending, setPending] = useState<Pending>(null);
@@ -96,7 +94,11 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
     control,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(
+      schema.refine(({ classic_port }) => (shared443 ? classic_port === 443 : classic_port >= 1024 && classic_port <= 65535), {
+        path: ['classic_port'],
+      }),
+    ),
     defaultValues: valuesOf(node),
   });
 
@@ -146,7 +148,13 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_auto]">
             <div className="space-y-2">
               <Label htmlFor="node-tls-domain-edit">{t('nodes.field_tls_domain')}</Label>
-              <Input id="node-tls-domain-edit" className="mono" {...register('tls_domain')} aria-invalid={!!errors.tls_domain} />
+              <Input
+                id="node-tls-domain-edit"
+                className="mono"
+                readOnly={shared443}
+                {...register('tls_domain')}
+                aria-invalid={!!errors.tls_domain}
+              />
               {errors.tls_domain && <p className="text-label text-destructive">{t('nodes.validation_hostname')}</p>}
             </div>
             <div className="space-y-2">
@@ -154,13 +162,14 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
               <Input
                 id="node-classic-port-edit"
                 type="number"
-                min={1024}
+                min={shared443 ? 443 : 1024}
+                readOnly={shared443}
                 max={65535}
                 className="mono w-28"
                 {...register('classic_port')}
                 aria-invalid={!!errors.classic_port}
               />
-              {errors.classic_port && <p className="text-label text-destructive">{t('nodes.validation_classic_port')}</p>}
+              {errors.classic_port && <p className="text-label text-destructive">{t('nodes.validation_existing_port')}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="node-public-ip-edit">{t('nodes.field_public_ip')}</Label>
@@ -176,25 +185,29 @@ export function NodeListenersCard({ node, canEdit }: { node: Node; canEdit: bool
             </div>
           </div>
 
-          <AdvancedSettings
-            label={t('nodes.field_extra_domains')}
-            defaultOpen={savedExtra.length > 0}
-            contentClassName="space-y-2"
-          >
-            <Label htmlFor="node-extra-domains-edit">{t('nodes.field_extra_domains')}</Label>
-            <Textarea
-              id="node-extra-domains-edit"
-              rows={3}
-              className="mono"
-              placeholder={'www.example.org\ncdn.example.net'}
-              {...register('tls_domains')}
-              aria-invalid={!!errors.tls_domains}
-            />
-            {errors.tls_domains && (
-              <p className="text-label text-destructive">{t('nodes.validation_extra_domains', { max: MAX_EXTRA_DOMAINS })}</p>
-            )}
-            <p className="max-w-[72ch] text-label text-mute">{t('nodes.field_extra_domains_hint')}</p>
-          </AdvancedSettings>
+          {shared443 ? (
+            <p className="text-label text-mute">{t('nodes.shared_443_locked')}</p>
+          ) : (
+            <AdvancedSettings
+              label={t('nodes.field_extra_domains')}
+              defaultOpen={savedExtra.length > 0}
+              contentClassName="space-y-2"
+            >
+              <Label htmlFor="node-extra-domains-edit">{t('nodes.field_extra_domains')}</Label>
+              <Textarea
+                id="node-extra-domains-edit"
+                rows={3}
+                className="mono"
+                placeholder={'www.example.org\ncdn.example.net'}
+                {...register('tls_domains')}
+                aria-invalid={!!errors.tls_domains}
+              />
+              {errors.tls_domains && (
+                <p className="text-label text-destructive">{t('nodes.validation_extra_domains', { max: MAX_EXTRA_DOMAINS })}</p>
+              )}
+              <p className="max-w-[72ch] text-label text-mute">{t('nodes.field_extra_domains_hint')}</p>
+            </AdvancedSettings>
+          )}
 
           <AdvancedSettings label={t('nodes.field_ad_tag')} defaultOpen={!!node.ad_tag} contentClassName="space-y-2">
             <Label htmlFor="node-ad-tag-edit">{t('nodes.field_ad_tag')}</Label>

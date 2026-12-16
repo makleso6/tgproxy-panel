@@ -86,6 +86,46 @@ func telemtParams() Params {
 	}
 }
 
+func sharedHTTPSParams() Params {
+	p := telemtParams()
+	p.ClassicPort = 443
+	p.TLSDomain = p.Hostname
+	return p
+}
+
+func TestRenderSharedHTTPS(t *testing.T) {
+	p := sharedHTTPSParams()
+	out, err := Render(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"CLASSIC_PORT='443'", "ports=(80 443 10443)", "servers 127.0.0.1:10443",
+		"bind 127.0.0.1", "allow 127.0.0.1/32", "fallback_policy reject",
+		"disable_tlsalpn_challenge", "http://$NODE_HOSTNAME {", "reverse_proxy 127.0.0.1:18080",
+		"--haproxy-protocol --connect-to \"$NODE_HOSTNAME:443:127.0.0.1:10443\"",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("shared node missing %q", want)
+		}
+	}
+	prev := -1
+	for _, stage := range []string{
+		"refusing to overwrite", "STAGE=install", "systemctl restart caddy",
+		"120 caddy_ready", "systemctl restart telemt", "60 telemt_ready", "shared HTTPS through telemt", "step \"Registration\"",
+	} {
+		at := strings.Index(out, stage)
+		if at <= prev {
+			t.Fatalf("missing or misplaced installation step %q", stage)
+		}
+		prev = at
+	}
+	p.TLSDomain = "other.test"
+	if _, err := Render(p); err == nil {
+		t.Fatal("accepted an unrelated certificate name")
+	}
+}
+
 // bothBranches renders the tproxy and the telemt script; most expectations hold for both.
 func bothBranches(t *testing.T) map[string]string {
 	t.Helper()
@@ -295,7 +335,13 @@ func writeScripts(t *testing.T) map[string]string {
 	t.Helper()
 	dir := t.TempDir()
 	paths := map[string]string{}
-	for name, out := range bothBranches(t) {
+	scripts := bothBranches(t)
+	shared, err := Render(sharedHTTPSParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts["shared"] = shared
+	for name, out := range scripts {
 		path := filepath.Join(dir, name+".sh")
 		if err := os.WriteFile(path, []byte(out), 0o600); err != nil {
 			t.Fatal(err)

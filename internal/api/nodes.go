@@ -182,12 +182,12 @@ type createNodeReq struct {
 // defaultClassicPort is the Fake-TLS listener port telemt nodes get unless the operator picks another one.
 const defaultClassicPort = 8443
 
-func validateClassicPort(port int) string {
-	if port == 80 || port == 443 {
-		return "80 and 443 are taken by the node's web server"
+func validateClassicPort(port int, engine string) string {
+	if port == domain.SharedHTTPSPort && engine == string(domain.EngineTelemt) {
+		return ""
 	}
 	if port < 1024 || port > 65535 {
-		return "1024..65535"
+		return "1024..65535, or 443 for a new telemt node"
 	}
 	return ""
 }
@@ -247,8 +247,11 @@ func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 	if err := domain.ValidateHostname(req.TLSDomain); err != nil {
 		fields["tls_domain"] = err.Error()
 	}
-	if msg := validateClassicPort(req.ClassicPort); msg != "" {
+	if msg := validateClassicPort(req.ClassicPort, req.Engine); msg != "" {
 		fields["classic_port"] = msg
+	}
+	if req.ClassicPort == domain.SharedHTTPSPort && req.TLSDomain != req.Hostname {
+		fields["tls_domain"] = "shared 443 requires the node hostname for the local HTTPS certificate"
 	}
 	if msg := validatePublicIP(req.PublicIP); msg != "" {
 		fields["public_ip"] = msg
@@ -405,12 +408,27 @@ func (s *Server) handlePatchNode(w http.ResponseWriter, r *http.Request) {
 		listeners.TlsDomains = slices.DeleteFunc(slices.Clone(n.TlsDomains), func(d string) bool { return d == *listeners.TlsDomain })
 	}
 	if req.ClassicPort != nil {
-		if msg := validateClassicPort(*req.ClassicPort); msg != "" {
+		if msg := validateClassicPort(*req.ClassicPort, string(n.Engine)); msg != "" {
 			validation(w, map[string]string{"classic_port": msg})
+			return
+		}
+		// Only the installer can move Caddy and change its PROXY protocol wrapper.
+		if (*req.ClassicPort == domain.SharedHTTPSPort) != (n.ClassicPort == domain.SharedHTTPSPort) {
+			validation(w, map[string]string{"classic_port": "changing shared 443 mode requires a new node installation"})
 			return
 		}
 		listeners.ClassicPort = pgtype.Int4{Int32: int32(*req.ClassicPort), Valid: true}
 		dirty = dirty || int32(*req.ClassicPort) != n.ClassicPort
+	}
+	if n.ClassicPort == domain.SharedHTTPSPort {
+		if listeners.TlsDomain != nil && *listeners.TlsDomain != n.Hostname {
+			validation(w, map[string]string{"tls_domain": "shared 443 requires the node hostname"})
+			return
+		}
+		if len(listeners.TlsDomains) > 0 {
+			validation(w, map[string]string{"tls_domains": "shared 443 serves only the node hostname"})
+			return
+		}
 	}
 	if req.AdTag != nil {
 		tag := strings.ToLower(strings.TrimSpace(*req.AdTag))

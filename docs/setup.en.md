@@ -316,7 +316,8 @@ On the "Server" step, fill in:
 
 On the "Proxy" step, pick the "Engine". Keep telemt for new servers; section 7 explains the
 difference. Under "Advanced: masking and ports" are the "Fake-TLS domain" (the hostname by
-default) and the "Fake-TLS port" (8443 by default, anything from 1024 to 65535 except 80 and 443).
+default) and the "Fake-TLS port" (8443 by default, range 1024 to 65535).
+For one hostname you can also select [shared 443 for WEB and Fake-TLS](shared-443.md).
 If in doubt, leave them alone. Press "Create server".
 
 ![Create server](screenshots/node-create-dialog.png)
@@ -472,7 +473,7 @@ the other engine, delete it from the panel, add it again with the other engine a
 
 The default engine: a single telemt process at a pinned version, plus Caddy.
 
-- Caddy, from the Caddy project's signed repository, terminates TLS on 443 and passes requests to
+- Caddy terminates TLS on 443 or on local port 10443 in [shared mode](shared-443.md) and passes requests to
   telemt's loopback listener (`X-Forwarded-For`). telemt serves the cover site itself; Caddy
   serves nothing from disk. A request without a valid secret is therefore handled by the same
   process as a proxied one.
@@ -493,8 +494,9 @@ installed by the upstream `deploy/install.sh`.
 
 | Port | What listens | Reachable from |
 |---|---|---|
-| 80, 443 | Caddy: certificate, cover site, WEB proxy | the internet |
-| `classic_port`, 8443 by default | Fake-TLS | the internet, telemt only |
+| 80, 443 | Caddy handles HTTP and certificates. Telemt owns TCP 443 in shared mode | the internet |
+| `classic_port`, 8443 by default | Fake-TLS | the internet, telemt only. No extra port in shared mode |
+| 10443 | Caddy in shared mode | 127.0.0.1 only |
 | 9090, 9091, 18080 | telemt metrics, control API and WEB listener | loopback only |
 
 A tproxy server exposes only 80 and 443.

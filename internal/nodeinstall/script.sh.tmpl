@@ -248,10 +248,52 @@ pf_ok() { ok "$(printf '%-10s %s' "$1" "$2")"; }
 pf_fail() { fail "$(printf '%-10s %s' "$1" "$2")"; }
 pf_warn() { warn "$(printf '%-10s %s' "$1" "$2")"; }
 
-# ports_check: 80, 443{{if .IsTelemt}} and the Fake-TLS port{{end}} must be free, except for services this script
+{{if .SharedHTTPS}}# A shared-port installation owns this Caddy instance. Refuse an unrelated
+# Caddyfile even if the existing process also happens to be called caddy.
+shared_caddyfile() {
+  cat <<EOF
+{
+	email $ACME_EMAIL
+	https_port {{.PrivateHTTPSPort}}
+	servers 127.0.0.1:{{.PrivateHTTPSPort}} {
+		protocols h1 h2
+		listener_wrappers {
+			proxy_protocol {
+				allow 127.0.0.1/32
+				fallback_policy reject
+			}
+			tls
+		}
+	}
+}
+
+http://$NODE_HOSTNAME {
+	redir https://$NODE_HOSTNAME{uri} 308
+}
+
+https://$NODE_HOSTNAME {
+	bind 127.0.0.1
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy 127.0.0.1:18080 {
+		header_up X-Forwarded-For {remote_host}
+		flush_interval -1
+		stream_close_delay 5m
+	}
+}
+EOF
+}
+if [[ -L /etc/caddy/Caddyfile ]] || { [[ -e /etc/caddy/Caddyfile ]] && ! shared_caddyfile | cmp -s - /etc/caddy/Caddyfile; }; then
+  die "shared 443 requires a dedicated node; refusing to overwrite the existing Caddyfile"
+fi
+
+{{end}}# ports_check: 80, 443{{if .SharedHTTPS}} and the private HTTPS port{{else if .IsTelemt}} and the Fake-TLS port{{end}} must be free, except for services this script
 # installed on an earlier run (recognised by the systemd unit that owns the listening pid).
 ports_check() {
-  local -a ports=(80 443{{if .IsTelemt}} "$CLASSIC_PORT"{{end}})
+  local -a ports=(80 443{{if .SharedHTTPS}} {{.PrivateHTTPSPort}}{{else if .IsTelemt}} "$CLASSIC_PORT"{{end}})
   local p line pname pid unit bad='' own='' free=''
   if ! command -v ss >/dev/null 2>&1; then
     pf_warn ports "ss (iproute2) not found; skipped the check that ${ports[*]} are free"
@@ -424,7 +466,7 @@ else
 fi
 {{end}}
 {{if .IsTelemt}}# ---- Caddy -----------------------------------------------------------------------------
-# Caddy terminates TLS on 443 and forwards to telemt's loopback WEB listener. It is the
+# Caddy terminates TLS and forwards to telemt's loopback WEB listener. It is the
 # release the panel pins, checked against the panel's sha256, with the unit Caddy's own
 # package ships. A caddy that dpkg already manages is kept as it is.
 step "Caddy"
@@ -472,7 +514,8 @@ fi
 # (web.vhosts.decoy), so a request without a valid secret gets exactly the same reply, from
 # exactly the same process, as a proxied one.
 install -d -m 0755 /etc/caddy
-cat > /etc/caddy/Caddyfile <<EOF
+{{if .SharedHTTPS}}shared_caddyfile > /etc/caddy/Caddyfile
+{{else}}cat > /etc/caddy/Caddyfile <<EOF
 {
 	email $ACME_EMAIL
 	servers {
@@ -489,7 +532,7 @@ $NODE_HOSTNAME {
 	}
 }
 EOF
-# Caddy FIRST, and only once it actually serves the hostname over TLS. telemt learns the TLS
+{{end}}# Caddy FIRST, and only once it actually serves the hostname over TLS. telemt learns the TLS
 # fingerprint of its tls_domain by connecting to it on 443 at startup, and a runtime reload
 # refuses to activate a generation whose TLS-front profile is still the built-in fallback
 # ("TLS-front profiles are not ready for domains: ..."). Starting telemt before Caddy holds a
@@ -497,8 +540,9 @@ EOF
 systemctl -q enable caddy
 systemctl restart caddy
 ok "/etc/caddy/Caddyfile written, caddy started"
-caddy_ready() { curl -sS -o /dev/null --max-time 5 --resolve "$NODE_HOSTNAME:443:127.0.0.1" "https://$NODE_HOSTNAME/"; }
-wait_for "certificate for $NODE_HOSTNAME" 120 caddy_ready || {
+{{if .SharedHTTPS}}caddy_ready() { curl -sS -o /dev/null --max-time 5 --haproxy-protocol --connect-to "$NODE_HOSTNAME:443:127.0.0.1:{{.PrivateHTTPSPort}}" "https://$NODE_HOSTNAME/"; }
+{{else}}caddy_ready() { curl -sS -o /dev/null --max-time 5 --resolve "$NODE_HOSTNAME:443:127.0.0.1" "https://$NODE_HOSTNAME/"; }
+{{end}}wait_for "certificate for $NODE_HOSTNAME" 120 caddy_ready || {
   journalctl -u caddy -n 30 --no-pager >&2 || true
   die "Caddy did not serve https://$NODE_HOSTNAME/ with a valid certificate within 120s" \
     "The A record for $NODE_HOSTNAME must point at this host ($PUBLIC_IP${PUBLIC_IP_BOTH:+; $PUBLIC_IP_BOTH}) and ports 80 and 443 must be reachable from the internet." \
@@ -599,7 +643,10 @@ wait_for "telemt ready on its control API" 60 telemt_ready || {
     "telemt's log: journalctl -u telemt -n 30"
 }
 unset TELEMT_API_TOKEN
-{{else}}/usr/local/bin/tgwp-agent init-node --config /etc/tproxy-server/config.json --mtproxy-env /etc/mtproxy/mtproxy.env \
+{{if .SharedHTTPS}}# Verify the entire HTTPS chain before consuming the installation token.
+curl -fsS -o /dev/null --max-time 10 --resolve "$NODE_HOSTNAME:443:127.0.0.1" "https://$NODE_HOSTNAME/" \
+  || die "shared HTTPS through telemt on 443 failed" "check the private Caddy listener and certificate"
+{{end}}{{else}}/usr/local/bin/tgwp-agent init-node --config /etc/tproxy-server/config.json --mtproxy-env /etc/mtproxy/mtproxy.env \
   --dropin /etc/systemd/system/mtproxy.service.d/secrets.conf --max-profiles 128
 ok "tproxy-server config and MTProxy environment written (init-node)"
 systemctl daemon-reload

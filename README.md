@@ -5,6 +5,9 @@
 
 # TGProxy Panel
 
+> **This fork supports [shared TCP 443](docs/shared-443.md)** for Fake-TLS, WEB and the site on a new Telemt node.
+> Build the panel and agent from this branch. The one-line upstream installer downloads a different build.
+
 [![CI](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/greenpandorik/tgproxy-panel?sort=semver)](https://github.com/greenpandorik/tgproxy-panel/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/greenpandorik/tgproxy-panel)](go.mod)

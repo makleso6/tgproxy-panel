@@ -80,7 +80,10 @@ func TestCreateNodeEngineValidation(t *testing.T) {
 	for name, body := range map[string]map[string]any{
 		"unknown engine": {"name": "x", "hostname": "e1.test", "acme_email": "a@b.co", "engine": "mtproto"},
 		"bad tls domain": {"name": "x", "hostname": "e2.test", "acme_email": "a@b.co", "tls_domain": "Not A Domain"},
-		"port too low":   {"name": "x", "hostname": "e3.test", "acme_email": "a@b.co", "classic_port": 443},
+		"port too low":   {"name": "x", "hostname": "e3.test", "acme_email": "a@b.co", "classic_port": 444},
+		"HTTP port":      {"name": "x", "hostname": "http.test", "acme_email": "a@b.co", "classic_port": 80},
+		"tproxy shared":  {"name": "x", "hostname": "old.test", "acme_email": "a@b.co", "classic_port": 443, "engine": "tproxy"},
+		"wrong SNI":      {"name": "x", "hostname": "tls.test", "acme_email": "a@b.co", "classic_port": 443, "tls_domain": "another.test"},
 		"port too high":  {"name": "x", "hostname": "e4.test", "acme_email": "a@b.co", "classic_port": 70000},
 	} {
 		resp := c.Post("/api/v1/nodes", body)
@@ -90,6 +93,49 @@ func TestCreateNodeEngineValidation(t *testing.T) {
 			continue
 		}
 		_ = resp.Body.Close() //nolint:errcheck
+	}
+}
+
+func TestSharedHTTPSNode(t *testing.T) {
+	h := apitest.New(t)
+	h.CreateAdmin("root", "pass-123456", "owner")
+	c := h.Login("root", "pass-123456")
+	n, _ := createEngineNode(t, c, map[string]any{
+		"name": "shared", "hostname": "shared.test", "acme_email": "a@b.co", "classic_port": 443,
+	})
+	path := "/api/v1/nodes/" + n.ID.String()
+	for _, patch := range []map[string]any{
+		{"classic_port": 8443}, {"tls_domain": "another.test"}, {"tls_domains": []string{"another.test"}},
+	} {
+		resp := c.Patch(path, patch)
+		_ = resp.Body.Close()
+		if resp.StatusCode != 422 {
+			t.Errorf("unsafe edit %+v returned %d", patch, resp.StatusCode)
+		}
+	}
+	var got engineNodeResp
+	c.JSON(c.Patch(path, map[string]any{
+		"classic_port": 443, "tls_domain": n.Hostname, "tls_domains": []string{}, "public_ip": "192.0.2.2",
+	}), &got)
+	if got.ClassicPort != 443 || got.TLSDomain != n.Hostname || got.PublicIP != "192.0.2.2" {
+		t.Fatal("shared endpoint changed when updating IP")
+	}
+	var k keyTelemtResp
+	c.JSON(c.Post("/api/v1/keys", map[string]any{
+		"label": "shared-test", "type": "PERSONAL", "carrier_mode": "https", "node_ids": []string{n.ID.String()},
+	}), &k)
+	seen := map[string]bool{}
+	for _, l := range k.Links {
+		switch l.Kind {
+		case "tls":
+			seen[l.Kind] = strings.HasPrefix(l.Tg, "tg://proxy?server=shared.test&port=443&secret=ee") &&
+				strings.HasPrefix(l.TMe, "https://t.me/proxy?server=shared.test&port=443&secret=ee")
+		case "web":
+			seen[l.Kind] = strings.HasPrefix(l.Tg, "tg://webproxy?server=shared.test&secret=")
+		}
+	}
+	if !seen["tls"] || !seen["web"] || len(k.Links) != 2 {
+		t.Fatal("expected WEB and Fake-TLS links for the same public host on 443")
 	}
 }
 
@@ -110,6 +156,9 @@ func TestPatchNodeFakeTLSSettingsMarkDirty(t *testing.T) {
 
 	if resp := c.Patch("/api/v1/nodes/"+n.ID.String(), map[string]any{"classic_port": 80}); resp.StatusCode != 422 {
 		t.Fatalf("classic_port 80 expected 422, got %d", resp.StatusCode)
+	}
+	if resp := c.Patch("/api/v1/nodes/"+n.ID.String(), map[string]any{"classic_port": 443, "tls_domain": n.Hostname}); resp.StatusCode != 422 {
+		t.Fatalf("cannot switch an existing node to shared 443, got %d", resp.StatusCode)
 	}
 	if resp := c.Patch("/api/v1/nodes/"+n.ID.String(), map[string]any{"tls_domain": "no dots"}); resp.StatusCode != 422 {
 		t.Fatalf("bad tls_domain expected 422, got %d", resp.StatusCode)

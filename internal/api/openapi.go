@@ -122,6 +122,22 @@ func apiArray(item apiSchema) apiSchema { return apiSchema{"type": "array", "ite
 
 func apiString() apiSchema { return apiSchema{"type": "string"} }
 
+func classicPortSchema(create bool) apiSchema {
+	s := apiSchema{
+		"type": "integer",
+		"oneOf": []apiSchema{
+			{"enum": []int{domain.SharedHTTPSPort}},
+			{"minimum": 1024, "maximum": 65535},
+		},
+		"description": "Shared 443 is an installation choice. It cannot be switched on or off by PATCH. Only the node hostname is supported in this mode.",
+	}
+	if create {
+		s["default"] = defaultClassicPort
+		s["description"] = "443 selects shared Fake-TLS and WEB on a new Telemt node. Omit tls_domain or use the node hostname."
+	}
+	return s
+}
+
 func openAPIRequest(route APIRoute) map[string]any {
 	key := route.Method + " " + strings.TrimPrefix(route.Path, "/api/v1")
 	var schema apiSchema
@@ -131,9 +147,10 @@ func openAPIRequest(route APIRoute) map[string]any {
 		schema = openAPISchema(reflect.TypeOf(createNodeReq{}))
 		schema["required"] = []string{"name", "hostname", "acme_email"}
 		schema["properties"].(map[string]any)["engine"] = apiSchema{"type": "string", "enum": []string{"telemt", "tproxy"}, "default": "telemt"}
-		schema["properties"].(map[string]any)["classic_port"] = apiSchema{"type": "integer", "minimum": 1024, "maximum": 65535, "default": 8443}
+		schema["properties"].(map[string]any)["classic_port"] = classicPortSchema(true)
 	case "PATCH /nodes/{id}":
 		schema = openAPISchema(reflect.TypeOf(patchNodeReq{}))
+		schema["properties"].(map[string]any)["classic_port"] = classicPortSchema(false)
 		schema["properties"].(map[string]any)["web_capacity"] = apiSchema{
 			"type": "integer", "enum": domain.WebCapacityPresets,
 			"description": "Simultaneous WEB sessions the telemt node admits; each preset also sets the matching [web.limits] and server.max_connections. Applying a change restarts telemt. Requires agent >=" + nodesvc.MinAgentForWebCapacity + " and Telemt >=3.5.14.",

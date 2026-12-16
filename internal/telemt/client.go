@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -240,6 +241,11 @@ func (c *Client) ConnectionsSummary(ctx context.Context) (ConnectionsSummary, er
 func (c *Client) UpstreamsStats(ctx context.Context) (UpstreamsStats, error) {
 	var out UpstreamsStats
 	_, err := c.do(ctx, http.MethodGet, "/v1/stats/upstreams", nil, &out)
+	// Shared HTTPS adds a direct, fetch-only route to the local certificate.
+	// Its health and DC timings must not mask a failed Telegram route.
+	out.Upstreams = slices.DeleteFunc(out.Upstreams, func(u Upstream) bool {
+		return u.RouteKind == "direct" && u.Scopes == "fetch"
+	})
 	return out, err
 }
 

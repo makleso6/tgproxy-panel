@@ -114,6 +114,37 @@ describe('NodeListenersCard', () => {
     expect(within(dialog).getByText('Change the Fake-TLS settings?')).toBeInTheDocument();
   });
 
+  it('prevents switching an existing node to shared port 443', async () => {
+    const user = userEvent.setup();
+    render(wrap(<NodeListenersCard node={node} canEdit />));
+    const port = screen.getByLabelText('Fake-TLS port');
+    await user.clear(port);
+    await user.type(port, '443');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Only new servers can opt into shared port 443/)).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('locks the shared port and hostname while allowing public IP changes', async () => {
+    const user = userEvent.setup();
+    render(wrap(<NodeListenersCard node={{ ...node, classic_port: 443 }} canEdit />));
+    expect(screen.getByLabelText('Fake-TLS domain')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Fake-TLS port')).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: 'Backup masking domains' })).toBeNull();
+    const ip = screen.getByLabelText('Public IP');
+    await user.clear(ip);
+    await user.type(ip, '203.0.113.7');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ classic_port: 443, tls_domain: node.hostname, tls_domains: [], public_ip: '203.0.113.7' }),
+      ),
+    );
+  });
+
   it('warns about reissuing links only while the Fake-TLS domain or port is being changed', async () => {
     render(wrap(<NodeListenersCard node={node} canEdit />));
     expect(screen.queryByTestId('listeners-restart-note')).toBeNull();

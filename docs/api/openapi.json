@@ -6745,8 +6745,18 @@
                   },
                   "classic_port": {
                     "default": 8443,
-                    "maximum": 65535,
-                    "minimum": 1024,
+                    "description": "443 selects shared Fake-TLS and WEB on a new Telemt node. Omit tls_domain or use the node hostname.",
+                    "oneOf": [
+                      {
+                        "enum": [
+                          443
+                        ]
+                      },
+                      {
+                        "maximum": 65535,
+                        "minimum": 1024
+                      }
+                    ],
                     "type": "integer"
                   },
                   "engine": {
@@ -7578,8 +7588,18 @@
                     "type": "string"
                   },
                   "classic_port": {
-                    "format": "int64",
-                    "nullable": true,
+                    "description": "Shared 443 is an installation choice. It cannot be switched on or off by PATCH. Only the node hostname is supported in this mode.",
+                    "oneOf": [
+                      {
+                        "enum": [
+                          443
+                        ]
+                      },
+                      {
+                        "maximum": 65535,
+                        "minimum": 1024
+                      }
+                    ],
                     "type": "integer"
                   },
                   "max_profiles": {

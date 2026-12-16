@@ -5,6 +5,9 @@
 
 # TGProxy Panel
 
+> **В этом форке доступен [общий TCP 443](docs/shared-443.md)** для Fake-TLS, WEB и сайта на новой ноде Telemt.
+> Соберите панель и агент из этой ветки. Установщик из раздела быстрого старта скачивает оригинальную сборку.
+
 [![CI](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/greenpandorik/tgproxy-panel/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/greenpandorik/tgproxy-panel?sort=semver)](https://github.com/greenpandorik/tgproxy-panel/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/greenpandorik/tgproxy-panel)](go.mod)

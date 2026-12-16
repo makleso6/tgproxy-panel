@@ -411,6 +411,19 @@ func TestUpstreamsStatsDecodesDcsAndKeepsNullLatencyUnknown(t *testing.T) {
 	}
 }
 
+func TestUpstreamsStatsExcludesLocalCertificateRoute(t *testing.T) {
+	c, _ := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		ok(w, `{"enabled":true,"upstreams":[
+			{"route_kind":"direct","scopes":"fetch","healthy":true,"last_check_age_secs":175},
+			{"route_kind":"socks5","scopes":"","healthy":false,"last_check_age_secs":18}
+		]}`)
+	})
+	st, err := c.UpstreamsStats(t.Context())
+	if err != nil || len(st.Upstreams) != 1 || st.Upstreams[0].RouteKind != "socks5" || st.Upstreams[0].Healthy {
+		t.Fatalf("want only the failing Telegram route: %+v %v", st, err)
+	}
+}
+
 func TestUpstreamsStatsDisabled(t *testing.T) {
 	c, _ := newServer(t, func(w http.ResponseWriter, r *http.Request) {
 		ok(w, `{"enabled":false,"upstreams":[]}`)
