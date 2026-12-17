@@ -18,6 +18,13 @@ telemt_connections_bad_by_class_total{class="tls_clienthello_truncated"} 9
 telemt_connections_bad_by_class_total{class="tls_clienthello_read_error"} 5
 telemt_connections_bad_by_class_total{class="tls_clienthello_len_out_of_bounds"} 4
 telemt_connections_bad_by_class_total{class="tls_handshake_bad_client"} 120
+telemt_connections_bad_by_class_total{class="web_mtproto_bad_client"} 45
+telemt_connections_bad_by_class_total{class="web_mtproto_first_byte_timeout"} 6
+telemt_connections_bad_by_class_total{class="web_mtproto_handshake_timeout"} 2
+telemt_connections_bad_by_class_total{class="web_mtproto_handshake_io"} 8
+telemt_upstream_connect_attempt_total 251
+telemt_upstream_connect_success_total 141
+telemt_upstream_connect_fail_total 39
 telemt_handshake_timeouts_total 3
 telemt_handshake_failures_by_class_total{class="timeout"} 3
 `
@@ -25,11 +32,22 @@ telemt_handshake_failures_by_class_total{class="timeout"} 3
 	target := telemtTarget()
 	target.ClassicPort, target.ClientMSS, target.BehindHAProxy = 443, "tspu", true
 	run := e.Run(t.Context(), target, domain.TriggerManual)
+	if run.Status != domain.DiagnosticsHealthy {
+		t.Fatalf("historical counts alone should not degrade the node: %+v", run.Groups)
+	}
 	for key, want := range map[string]string{
 		"client_mss":                        "tspu (92)",
 		"tls_clienthello_truncated":         "9",
 		"tls_clienthello_read_error":        "5",
 		"tls_clienthello_len_out_of_bounds": "4",
+		"tls_handshake_bad_client":          "120",
+		"web_mtproto_bad_client":            "45",
+		"web_mtproto_first_byte_timeout":    "6",
+		"web_mtproto_handshake_timeout":     "2",
+		"web_mtproto_handshake_io":          "8",
+		"upstream_connect_attempt_total":    "251",
+		"upstream_connect_success_total":    "141",
+		"upstream_connect_fail_total":       "39",
 		"handshake_timeouts":                "3",
 		"tls_front_errors":                  "3",
 	} {
@@ -68,33 +86,37 @@ func TestStandaloneMSSWithoutConnection(t *testing.T) {
 	}
 }
 
-func TestTelemtSparseClientHelloCounters(t *testing.T) {
+func TestTelemtSparseHandshakeCounters(t *testing.T) {
 	const (
 		enabled  = "telemt_telemetry_core_enabled 1\n"
 		disabled = "telemt_telemetry_core_enabled 0\n"
 		classes  = "# TYPE telemt_connections_bad_by_class_total counter\n"
-		timeouts = "telemt_handshake_timeouts_total 0\n"
+		scalars  = "telemt_handshake_timeouts_total 0\n" +
+			"telemt_upstream_connect_attempt_total 0\n" +
+			"telemt_upstream_connect_success_total 0\n" +
+			"telemt_upstream_connect_fail_total 0\n"
 	)
 	for _, tt := range []struct {
 		name, metrics string
-		bad, timeouts domain.CheckStatus
+		bad, scalar   domain.CheckStatus
 	}{
-		{"empty classes", enabled + classes + timeouts, domain.CheckOK, domain.CheckOK},
-		{"missing bad family", enabled + timeouts, domain.CheckNotAvailable, domain.CheckOK},
-		{"missing timeout sample", enabled + classes + "# TYPE telemt_handshake_timeouts_total counter", domain.CheckOK, domain.CheckNotAvailable},
-		{"disabled", disabled + classes + timeouts, domain.CheckNotAvailable, domain.CheckNotAvailable},
+		{"empty classes", enabled + classes + scalars, domain.CheckOK, domain.CheckOK},
+		{"missing bad family", enabled + scalars, domain.CheckNotAvailable, domain.CheckOK},
+		{"missing scalar samples", enabled + classes + "# TYPE telemt_handshake_timeouts_total counter\n# TYPE telemt_upstream_connect_attempt_total counter", domain.CheckOK, domain.CheckNotAvailable},
+		{"disabled", disabled + classes + scalars, domain.CheckNotAvailable, domain.CheckNotAvailable},
+		{"unknown core status", classes + scalars, domain.CheckNotAvailable, domain.CheckNotAvailable},
 		{"no metrics", "", domain.CheckNotAvailable, domain.CheckNotAvailable},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			g := newGroup(domain.GroupTelemt)
 			addHandshakeCounters(g, nodeFacts{online: true, metrics: telemt.ParseWebMetrics(tt.metrics)})
-			if len(g.checks) != 4 {
+			if len(g.checks) != 12 {
 				t.Fatalf("unexpected counter count %d", len(g.checks))
 			}
 			for _, c := range g.checks {
 				want := tt.bad
-				if c.Key == "handshake_timeouts" {
-					want = tt.timeouts
+				if c.Key == "handshake_timeouts" || strings.HasPrefix(c.Key, "upstream_connect_") {
+					want = tt.scalar
 				}
 				if c.Status != want ||
 					(want == domain.CheckOK && (c.Value == nil || *c.Value != "0")) ||

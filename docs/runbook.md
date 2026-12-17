@@ -1329,6 +1329,13 @@ reading. The ClientHello counters track early EOF, read errors and invalid lengt
 The timeout count covers all handshake stages and transports. These totals cannot establish
 why a specific connection ended.
 
+Open “WEB rejections and upstream connections” to compare two stages.
+The outer TLS counter `tls_handshake_bad_client` can include ordinary HTTPS traffic.
+An increase in `web_mtproto_bad_client` means Telemt rejected an MTProto handshake
+inside WEB before attempting an upstream connection. Attempts include retries.
+Successes and failures count final outcomes per request. These counters cover the whole
+node and reset when Telemt restarts. A dash means no reading is available.
+
 On a telemt server, click "Check now" by the "Server checks" row on the Health tab: it runs this
 check and the check from the panel. It walks the
 whole chain: DNS, ports and TLS, Caddy, the WEB transport, telemt, the connection to Telegram,

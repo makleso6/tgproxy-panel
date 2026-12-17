@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// telemt_web_* metric families the panel reads.
+// Telemt metric families the panel reads.
 const (
 	MetricCarrierSelections = "telemt_web_carrier_selections_total"
 	MetricCarrierFailures   = "telemt_web_carrier_reported_failures_total"
@@ -21,6 +21,10 @@ const (
 	MetricBadConnections    = "telemt_connections_bad_by_class_total"
 	MetricCoreEnabled       = "telemt_telemetry_core_enabled"
 	MetricConnections       = "telemt_connections_total"
+
+	MetricUpstreamConnectAttempts  = "telemt_upstream_connect_attempt_total"
+	MetricUpstreamConnectSuccesses = "telemt_upstream_connect_success_total"
+	MetricUpstreamConnectFailures  = "telemt_upstream_connect_fail_total"
 )
 
 // LabelCounters is a metric family split by one label. Present is false when the family never
@@ -128,7 +132,7 @@ func (f CarrierFailures) Total() float64 {
 	return sum
 }
 
-// WebMetrics is the telemt_web_* part of the Prometheus exposition.
+// WebMetrics contains WEB transport and node-wide diagnostics from Telemt.
 type WebMetrics struct {
 	CarrierSelections CarrierCounters
 	CarrierFailures   CarrierFailures
@@ -143,9 +147,13 @@ type WebMetrics struct {
 	BadConnections    LabelCounters
 	CoreEnabled       LabelCounters
 	Connections       LabelCounters
+
+	UpstreamConnectAttempts  LabelCounters
+	UpstreamConnectSuccesses LabelCounters
+	UpstreamConnectFailures  LabelCounters
 }
 
-// ParseWebMetrics reads the telemt_web_* families out of Prometheus exposition text.
+// ParseWebMetrics reads these families out of Prometheus exposition text.
 func ParseWebMetrics(text string) WebMetrics {
 	var m WebMetrics
 	for _, line := range strings.Split(text, "\n") {
@@ -196,6 +204,12 @@ func (m *WebMetrics) markPresent(family string) {
 		m.CoreEnabled.Present = true
 	case MetricConnections:
 		m.Connections.Present = true
+	case MetricUpstreamConnectAttempts:
+		m.UpstreamConnectAttempts.Present = true
+	case MetricUpstreamConnectSuccesses:
+		m.UpstreamConnectSuccesses.Present = true
+	case MetricUpstreamConnectFailures:
+		m.UpstreamConnectFailures.Present = true
 	}
 }
 
@@ -235,6 +249,12 @@ func (m *WebMetrics) add(family string, labels map[string]string, value float64)
 		setLabel(&m.CoreEnabled, "", value)
 	case MetricConnections:
 		setLabel(&m.Connections, "", value)
+	case MetricUpstreamConnectAttempts:
+		setLabel(&m.UpstreamConnectAttempts, "", value)
+	case MetricUpstreamConnectSuccesses:
+		setLabel(&m.UpstreamConnectSuccesses, "", value)
+	case MetricUpstreamConnectFailures:
+		setLabel(&m.UpstreamConnectFailures, "", value)
 	}
 }
 

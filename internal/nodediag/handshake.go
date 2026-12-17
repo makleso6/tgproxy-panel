@@ -35,9 +35,9 @@ func clientMSSCheck(t Target) domain.DiagnosticCheck {
 	return ok(key, mode, detail)
 }
 
-// Telemt reports truncated ClientHellos as bad connections. The handshake
-// timeout counter covers the full handshake across transports and can overlap
-// a rejection. Keep the counts separate and leave alerts to tls_front_errors.
+// The node's cumulative counters can overlap. A WEB handshake timeout also
+// counts toward the global total, and ordinary HTTPS can fail FakeTLS auth.
+// Keep these readings separate and leave alerts to tls_front_errors.
 func addHandshakeCounters(g *builder, n nodeFacts) {
 	m := n.metrics
 	enabled, known := m.CoreEnabled.Get("")
@@ -54,6 +54,11 @@ func addHandshakeCounters(g *builder, n nodeFacts) {
 		{"tls_clienthello_truncated", "end of stream before the full ClientHello record body arrived"},
 		{"tls_clienthello_read_error", "I/O error while reading the ClientHello record body"},
 		{"tls_clienthello_len_out_of_bounds", "declared ClientHello record length outside the accepted range"},
+		{"tls_handshake_bad_client", "TLS connections without FakeTLS authentication, including ordinary HTTPS"},
+		{"web_mtproto_bad_client", "MTProto handshakes rejected inside WEB before upstream connection"},
+		{"web_mtproto_first_byte_timeout", "timeouts waiting for the first MTProto byte inside WEB"},
+		{"web_mtproto_handshake_timeout", "MTProto handshake timeouts after the first byte inside WEB"},
+		{"web_mtproto_handshake_io", "I/O errors during the MTProto handshake inside WEB"},
 	} {
 		switch {
 		case unavailable != "":
@@ -67,14 +72,23 @@ func addHandshakeCounters(g *builder, n nodeFacts) {
 		}
 	}
 
-	const key = "handshake_timeouts"
-	count, present := m.HandshakeTimeouts.Get("")
-	switch {
-	case unavailable != "":
-		g.add(na(key, unavailable))
-	case !present:
-		g.add(na(key, "the node did not report "+telemt.MetricHandshakeTimeouts))
-	default:
-		g.add(ok(key, formatCount(count), "all handshake timeouts since Telemt started, including other stages and transports"))
+	addScalar := func(key, name string, samples telemt.LabelCounters, detail string) {
+		count, present := samples.Get("")
+		switch {
+		case unavailable != "":
+			g.add(na(key, unavailable))
+		case !present:
+			g.add(na(key, "the node did not report "+name))
+		default:
+			g.add(ok(key, formatCount(count), detail+" since Telemt started"))
+		}
 	}
+	addScalar("handshake_timeouts", telemt.MetricHandshakeTimeouts, m.HandshakeTimeouts,
+		"handshake timeouts across all stages and transports")
+	addScalar("upstream_connect_attempt_total", telemt.MetricUpstreamConnectAttempts, m.UpstreamConnectAttempts,
+		"node-wide upstream connection attempts (including retries)")
+	addScalar("upstream_connect_success_total", telemt.MetricUpstreamConnectSuccesses, m.UpstreamConnectSuccesses,
+		"node-wide upstream connection requests that succeeded")
+	addScalar("upstream_connect_fail_total", telemt.MetricUpstreamConnectFailures, m.UpstreamConnectFailures,
+		"node-wide upstream connection requests that ultimately failed")
 }

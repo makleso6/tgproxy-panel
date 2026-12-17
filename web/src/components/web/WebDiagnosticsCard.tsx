@@ -123,33 +123,54 @@ const LATEST = 'latest';
 
 const PROBLEM_ORDER: Record<string, number> = { fail: 0, warn: 1 };
 
-const transportReadings = [
-  'client_mss',
-  'tcp_send_mss',
-  'tls_clienthello_truncated',
-  'tls_clienthello_read_error',
-  'tls_clienthello_len_out_of_bounds',
-  'handshake_timeouts',
+const readingSections = [
+  {
+    label: 'transport_readings',
+    keys: [
+      'client_mss',
+      'tcp_send_mss',
+      'tls_clienthello_truncated',
+      'tls_clienthello_read_error',
+      'tls_clienthello_len_out_of_bounds',
+      'handshake_timeouts',
+    ],
+  },
+  {
+    label: 'web_readings',
+    keys: [
+      'tls_handshake_bad_client',
+      'web_mtproto_bad_client',
+      'web_mtproto_first_byte_timeout',
+      'web_mtproto_handshake_timeout',
+      'web_mtproto_handshake_io',
+      'upstream_connect_attempt_total',
+      'upstream_connect_success_total',
+      'upstream_connect_fail_total',
+    ],
+  },
 ];
 
 function TransportReadings({ groups }: { groups: DiagnosticGroup[] }) {
   const { t } = useTranslation();
-  const checks = new Map(groups.flatMap((group) => group.checks.map((check) => [check.key, check] as const)));
-  if (!checks.has('tcp_send_mss')) return null;
+  const values = new Map(groups.flatMap((group) => group.checks.map((check) => [check.key, check.value] as const)));
 
-  return (
-    <AdvancedSettings label={t('web.transport_readings')}>
-      <dl className="divide-y divide-hairline rounded-control border border-hairline px-4">
-        {transportReadings.map((key) => (
-          <div className="flex items-center justify-between gap-4 py-2 text-body" key={key}>
-            <dt>{t(`web.check_${key}`)}</dt>
-            <dd className="mono shrink-0 text-mono">{checks.get(key)?.value ?? '—'}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-label text-mute">{t('web.transport_readings_help')}</p>
-    </AdvancedSettings>
-  );
+  return readingSections.map(({ label, keys }) => {
+    // Older reports lack the entire section. A null value in a newer report is a missing reading.
+    if (!keys.some((key) => values.has(key))) return null;
+    return (
+      <AdvancedSettings key={label} label={t(`web.${label}`)}>
+        <dl className="divide-y divide-hairline rounded-control border border-hairline px-4">
+          {keys.map((key) => (
+            <div className="flex items-center justify-between gap-4 py-2 text-body" key={key}>
+              <dt title={key}>{t(`web.check_${key}`)}</dt>
+              <dd className="mono shrink-0 text-mono">{values.get(key) ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-label text-mute">{t(`web.${label}_help`)}</p>
+      </AdvancedSettings>
+    );
+  });
 }
 
 /** A pass read problems first: what needs doing is listed, everything that passed waits behind a toggle. */

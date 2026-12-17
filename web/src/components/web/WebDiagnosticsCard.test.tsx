@@ -112,6 +112,33 @@ describe('WebDiagnosticsCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'MSS and TLS' }));
     const readings = screen.getAllByRole('definition');
     expect(readings.map((row) => row.textContent)).toEqual(['tspu (92)', '80', '—', '—', '—', '0']);
+    expect(screen.queryByRole('button', { name: 'WEB rejections and upstream connections' })).toBeNull();
+  });
+
+  it('distinguishes outer TLS, rejected WEB handshakes and upstream attempts without raising an alert', async () => {
+    setLang('ru');
+    renderWith([
+      { key: 'tcp_tls', checks: [{ ...check('tcp_send_mss', 'ok', 'effective'), value: '80' }] },
+      {
+        key: 'telemt',
+        checks: [
+          { ...check('tls_handshake_bad_client', 'ok', 'including ordinary HTTPS'), value: '78' },
+          { ...check('web_mtproto_bad_client', 'ok', 'before upstream connection'), value: '6' },
+          { ...check('web_mtproto_first_byte_timeout', 'ok', 'total'), value: '0' },
+          { ...check('web_mtproto_handshake_timeout', 'ok', 'total'), value: '2' },
+          { ...check('web_mtproto_handshake_io', 'ok', 'total'), value: '3' },
+          { ...check('upstream_connect_attempt_total', 'ok', 'with retries'), value: '42' },
+          { ...check('upstream_connect_success_total', 'ok', 'total'), value: '39' },
+          { ...check('upstream_connect_fail_total', 'not_available', 'metric not reported'), value: null },
+        ],
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Отказы WEB и исходящие подключения' }));
+    expect(screen.getByTitle('tls_handshake_bad_client')).toHaveTextContent('Входящие TLS-соединения');
+    expect(screen.getByTitle('web_mtproto_bad_client')).toHaveTextContent('Отклонённые рукопожатия MTProto внутри WEB');
+    expect(screen.getByText(/Обычные HTTPS-соединения/)).toBeVisible();
+    expect(screen.getAllByRole('definition').map((row) => row.textContent)).toEqual(['78', '6', '0', '2', '3', '42', '39', '—']);
+    expect(screen.queryByTestId('diagnostics-problems')).toBeNull();
   });
 
   it('says so plainly when everything passed and lists no problems', () => {
