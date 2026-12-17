@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -31,10 +32,14 @@ type Config struct {
 
 	// Engine is EngineTProxy or EngineTelemt.
 	Engine string
+	// CaddyUnit is set by the local operator for health and log summaries only.
+	CaddyUnit string
 	// BehindHAProxy is fixed at install. The panel still advertises 443.
 	BehindHAProxy                                                                           bool
 	TelemtAPI, TelemtAPIToken, TelemtConfigPath, TelemtSiteDir, TelemtBin, TelemtMetricsURL string
 }
+
+var caddyUnitName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,246}$`)
 
 func LoadConfig(getenv func(string) string) (Config, error) {
 	get := func(k, def string) string {
@@ -52,6 +57,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		TProxyVersion: get("TGWP_TPROXY_VERSION", "unknown"), HealthWait: 20 * time.Second,
 		ReloadWait:       DefaultReloadWait,
 		Engine:           get("TGWP_ENGINE", EngineTProxy),
+		CaddyUnit:        strings.TrimSuffix(get("TGWP_CADDY_UNIT", "caddy"), ".service"),
 		TelemtAPI:        strings.TrimRight(get("TGWP_TELEMT_API", DefaultTelemtAPI), "/"),
 		TelemtAPIToken:   get("TGWP_TELEMT_API_TOKEN", ""),
 		TelemtConfigPath: get("TGWP_TELEMT_CONFIG", DefaultTelemtConfigPath),
@@ -61,6 +67,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Engine != EngineTProxy && cfg.Engine != EngineTelemt {
 		return cfg, fmt.Errorf("unknown TGWP_ENGINE %q (want %s or %s)", cfg.Engine, EngineTProxy, EngineTelemt)
+	}
+	if !caddyUnitName.MatchString(cfg.CaddyUnit) {
+		return cfg, errors.New("TGWP_CADDY_UNIT must be one simple service name, optionally ending in .service")
 	}
 	if v := get("TGWP_BEHIND_HAPROXY", ""); v != "" {
 		if v != "1" || cfg.Engine != EngineTelemt {

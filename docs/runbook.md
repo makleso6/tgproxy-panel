@@ -58,15 +58,15 @@ Servers lists every server with its state: Healthy, Degraded or Offline. Click a
 server; "Apply now" and the install command are on its page. "Update telemt…" on the same page
 opens the window for upgrading several servers.
 
-A server's page has five tabs: Health, Settings (telemt servers only), Cover site, Blocklist and
-Maintenance.
+A server's page includes Health, Settings (telemt servers only), Cover site, Blocklist and
+Maintenance. Owners and administrators also have a Logs tab.
 
 Health starts with what is wrong, if anything. Below it are a line of key numbers (status, people
 online, load, latency to Telegram, the result of the checks), a load chart and rows that open on
 click: "Telegram datacenters", "Services", "Server checks" and "WEB transport". A row with a
 problem is already open. Maintenance has the versions and the telemt update, restarting the
-proxy, the install command, "Apply history" and deleting the server. The panel shows no logs; the
-commands for them are in [Server logs](#server-logs).
+proxy, the install command, "Apply history" and deleting the server. See [Server logs](#server-logs)
+for event summaries and full journals.
 
 The server page header has an "Apply changes" button. It sends the pending changes to the server
 without waiting for the next scheduled apply, and it is active only when there are such changes.
@@ -156,7 +156,17 @@ every user on the server can read. Do not pass it as `-H "Authorization: $TOKEN"
 
 ## Server logs
 
-The proxy server's service logs are read on the server itself. Log in over SSH and become root
+Under **Servers → server → Logs**, choose a service and the last 50, 200 or 500 entries. A level
+filter applies to this sample. Enable automatic refresh to fetch a new snapshot every ten seconds.
+The agent classifies messages locally. Only the event type, time and severity reach the summary.
+Update both the agent and the panel to use this tab.
+
+For a dedicated Caddy unit, set `TGWP_CADDY_UNIT` in the environment of the corresponding
+`tgwp-agent` and restart the agent. Use a simple unit name such as `proxy-caddy.service`.
+This selects the unit for health checks and event summaries. Service management commands stay
+unchanged. Behind HAProxy only a dedicated Caddy unit can provide summaries.
+
+For full logs, log in over SSH and become root
 (`sudo -i`). The services are named:
 
 | Service | What it does |
@@ -1307,6 +1317,17 @@ The DNS, port 80 and port 443 checks always run, independently of each other. On
 certificate, post-quantum and site checks can be skipped, and only when port 443 fails.
 
 ### Full server check
+
+The TCP 443 result reflects the panel's own network path. When the panel shares a host with
+the node, check the route from Docker to the host's public address. An inbound rule on the
+external interface alone may exclude that route. A timeout means no answer arrived in time.
+A refusal indicates an explicit rejection. Compare with a separate client.
+
+For Telemt, compare the desired listener MSS with the effective send MSS on the panel's
+connection to port 443. TCP options, path MTU and external load balancers can affect this
+reading. The ClientHello counters track early EOF, read errors and invalid lengths since startup.
+The timeout count covers all handshake stages and transports. These totals cannot establish
+why a specific connection ended.
 
 On a telemt server, click "Check now" by the "Server checks" row on the Health tab: it runs this
 check and the check from the panel. It walks the

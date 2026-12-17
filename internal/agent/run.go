@@ -141,21 +141,29 @@ func session(ctx context.Context, target string, creds credentials.TransportCred
 			continue
 		}
 		go func(rid string, req *agentv1.Request) {
-			if tl, ok := req.Body.(*agentv1.Request_TailLogs); ok {
+			requestCtx := ctx
+			if req.GetTailLogs() != nil || req.GetLogSummary() != nil {
 				tailCtx, release, ok := tails.start(ctx, rid)
 				if !ok {
+					if req.GetLogSummary() != nil {
+						_ = send(&agentv1.Envelope{RequestId: rid, Body: &agentv1.Envelope_Response{Response: errResp(errorf("log summary unavailable"))}})
+						return
+					}
 					_ = send(&agentv1.Envelope{RequestId: rid, Body: &agentv1.Envelope_LogChunk{
 						LogChunk: &agentv1.LogChunk{Done: true, Error: "too many log subscriptions on this node"},
 					}})
 					return
 				}
 				defer release()
-				h.TailLogs(tailCtx, tl.TailLogs, func(c *agentv1.LogChunk) error {
+				requestCtx = tailCtx
+			}
+			if tl := req.GetTailLogs(); tl != nil {
+				h.TailLogs(requestCtx, tl, func(c *agentv1.LogChunk) error {
 					return send(&agentv1.Envelope{RequestId: rid, Body: &agentv1.Envelope_LogChunk{LogChunk: c}})
 				})
 				return
 			}
-			resp := h.Handle(ctx, req)
+			resp := h.Handle(requestCtx, req)
 			_ = send(&agentv1.Envelope{RequestId: rid, Body: &agentv1.Envelope_Response{Response: resp}})
 		}(env.RequestId, req)
 	}

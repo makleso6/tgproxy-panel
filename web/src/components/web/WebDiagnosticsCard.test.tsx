@@ -86,6 +86,34 @@ describe('WebDiagnosticsCard', () => {
     expect(screen.getByRole('button', { name: 'Not run: 1' })).toBeInTheDocument();
   });
 
+  it('distinguishes timeout and refusal from the panel without assuming a public outage', () => {
+    setLang('ru');
+    renderWith([
+      { key: 'tcp_tls', checks: [{ ...check('tcp_443', 'fail', 'i/o timeout'), value: 'timeout' }] },
+      { key: 'public_addresses', checks: [{ ...check('192.0.2.1', 'fail', 'connection refused'), value: 'refused' }] },
+    ]);
+    const problems = within(screen.getByTestId('diagnostics-problems'));
+    expect(problems.getByText(/Панель не дождалась ответа/)).toBeVisible();
+    expect(problems.getByText(/Панель получила отказ/)).toBeVisible();
+    expect(problems.queryByText(/Разрешите входящий/)).not.toBeInTheDocument();
+  });
+
+  it('shows MSS settings and measurements separately and preserves unavailable values', async () => {
+    renderWith([
+      { key: 'tcp_tls', checks: [{ ...check('tcp_send_mss', 'ok', 'effective'), value: '80' }] },
+      {
+        key: 'telemt',
+        checks: [
+          { ...check('client_mss', 'ok', 'setting'), value: 'tspu (92)' },
+          { ...check('handshake_timeouts', 'ok', 'total'), value: '0' },
+        ],
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'MSS and TLS' }));
+    const readings = screen.getAllByRole('definition');
+    expect(readings.map((row) => row.textContent)).toEqual(['tspu (92)', '80', '—', '—', '—', '0']);
+  });
+
   it('says so plainly when everything passed and lists no problems', () => {
     renderWith([{ key: 'telemt', checks: [check('telemt_service', 'ok', 'running'), check('api', 'ok', 'answers')] }]);
 

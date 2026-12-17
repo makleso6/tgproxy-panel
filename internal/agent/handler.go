@@ -54,6 +54,9 @@ type Handler struct {
 }
 
 func NewHandler(cfg Config, ex Exec, log *slog.Logger) *Handler {
+	if cfg.CaddyUnit == "" {
+		cfg.CaddyUnit = "caddy"
+	}
 	h := &Handler{recoveryPolicy: reliability.DefaultPolicy(), cfg: cfg, exec: ex, httpc: &http.Client{Timeout: 5 * time.Second}, log: log}
 	if cfg.Engine == EngineTelemt {
 		h.tm = telemt.New(cfg.TelemtAPI, cfg.TelemtAPIToken)
@@ -80,6 +83,8 @@ func errorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
 
 func (h *Handler) Handle(ctx context.Context, req *agentv1.Request) *agentv1.Response {
 	switch b := req.Body.(type) {
+	case *agentv1.Request_LogSummary:
+		return h.logSummary(ctx, b.LogSummary)
 	case *agentv1.Request_Reliability:
 		raw, err := h.configureReliability(ctx, b.Reliability.PolicyJson)
 		if err != nil {

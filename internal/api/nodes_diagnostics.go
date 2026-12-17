@@ -73,6 +73,7 @@ func diagTarget(n db.Node) nodediag.Target {
 	}
 	if t.Telemt {
 		t.TLSDomain, t.ClassicPort = n.TlsDomain, int(n.ClassicPort)
+		t.ClientMSS, t.BehindHAProxy = n.ClientMss, n.BehindHaproxy
 	}
 	return t
 }

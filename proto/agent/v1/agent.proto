@@ -260,6 +260,7 @@ message Request {
     CancelRequest cancel = 12;
     ReliabilityRequest reliability = 13;
     FirewallRequest firewall = 14;
+    LogSummaryRequest log_summary = 15;
   }
 }
 
@@ -349,6 +350,7 @@ message Response {
     TelemtUpdate telemt_update = 9;
     ReliabilityResponse reliability = 10;
     FirewallStatus firewall = 11;
+    LogSummary log_summary = 12;
   }
 }
 message ApplyResult {
@@ -391,4 +393,39 @@ message FirewallStatus {
   uint64 dropped_bytes = 4;
   repeated FirewallCounter counters = 5;
   string error = 6;
+}
+
+// Separate from TailLogsRequest so older agents cannot return raw journal entries
+// in response to a request for a summary. Only the agent knows the systemd unit.
+message LogSummaryRequest { string service = 1; uint32 lines = 2; }
+message LogSummary { repeated LogEvent items = 1; }
+message LogEvent {
+  enum Level { UNKNOWN = 0; INFO = 1; WARNING = 2; ERROR = 3; }
+  enum Kind {
+    OTHER = 0;
+    STARTED = 1;
+    STOPPED = 2;
+    RELOADED = 3;
+    READY = 4;
+    CONNECTED = 5;
+    DISCONNECTED = 6;
+    TIMEOUT = 7;
+    REFUSED = 8;
+    RESET = 9;
+    TLS = 10;
+    CERTIFICATE = 11;
+    DNS = 12;
+    UPSTREAM = 13;
+    AUTH = 14;
+    BIND = 15;
+    PERMISSION = 16;
+    CONFIG = 17;
+    RESOURCE = 18;
+    UNKNOWN_SNI = 19;
+    CONNECTION_ERROR = 20;
+    MSS_CONFIGURED = 21;
+  }
+  int64 unix_ms = 1;
+  Level level = 2;
+  Kind kind = 3;
 }

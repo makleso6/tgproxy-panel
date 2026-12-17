@@ -14,13 +14,14 @@ var allowedUnits = map[string]bool{"tproxy-server": true, "mtproxy": true, "tele
 
 // TailLogs streams journalctl output as LogChunks, ending with Done.
 func (h *Handler) TailLogs(ctx context.Context, req *agentv1.TailLogsRequest, send func(*agentv1.LogChunk) error) {
-	if h.cfg.BehindHAProxy && len(req.Services) == 0 {
-		_ = send(&agentv1.LogChunk{Done: true, Error: "a node service is required on a shared host"})
+	if len(req.Services) == 0 {
+		_ = send(&agentv1.LogChunk{Done: true, Error: "a node service is required"})
 		return
 	}
 	args := []string{"--no-pager", "-o", "short-iso", "-n", strconv.Itoa(int(max(req.Lines, 1)))}
 	for _, u := range req.Services {
-		if !allowedUnits[u] || (h.cfg.BehindHAProxy && u != "telemt" && u != "tgwp-agent") {
+		if !allowedUnits[u] || (h.cfg.BehindHAProxy && u != "telemt" && u != "tgwp-agent") ||
+			(u == "caddy" && h.cfg.CaddyUnit != "caddy") {
 			_ = send(&agentv1.LogChunk{Done: true, Error: fmt.Sprintf("unit %q not allowed", u)})
 			return
 		}

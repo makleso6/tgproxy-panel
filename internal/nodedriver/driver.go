@@ -124,6 +124,7 @@ type Driver interface {
 	Metrics(ctx context.Context, nodeID uuid.UUID) (string, error)
 	Stats(ctx context.Context, nodeID uuid.UUID) (map[string]string, error)
 	TailLogs(ctx context.Context, nodeID uuid.UUID, services []string, lines int, follow bool) (<-chan LogLine, error)
+	LogSummary(ctx context.Context, nodeID uuid.UUID, service string, lines int) ([]LogEvent, error)
 	RestartRelay(ctx context.Context, nodeID uuid.UUID) error
 	// UpdateTelemt starts the node's maintenance sequence and returns as soon as the node
 	// accepts it; progress is read with TelemtUpdateStatus.

@@ -24,6 +24,7 @@ vi.mock('./NodeOverviewTab', () => ({
 vi.mock('./NodeProxyTab', () => ({ NodeProxyTab: () => <div data-testid="tab-proxy" /> }));
 vi.mock('./NodeSiteTab', () => ({ NodeSiteTab: () => <div data-testid="tab-site" /> }));
 vi.mock('./NodeBlocklist', () => ({ NodeBlocklist: () => <div data-testid="tab-blocklist" /> }));
+vi.mock('./NodeLogsTab', () => ({ NodeLogsTab: () => <div data-testid="tab-logs" /> }));
 vi.mock('./NodeMaintenanceTab', () => ({ NodeMaintenanceTab: () => <div data-testid="tab-settings" /> }));
 
 function loaded(engine: 'telemt' | 'tproxy', behindHAProxy = false) {
@@ -59,10 +60,10 @@ describe('NodeDetailPage tabs', () => {
     vi.mocked(useAuth).mockReturnValue({ isWriter: true } as unknown as ReturnType<typeof useAuth>);
   });
 
-  it('has five tabs on a telemt server and no Логи or Пользователи', () => {
+  it('includes logs and settings on a telemt server for a writer', () => {
     loaded('telemt');
     renderAt('/nodes/n1');
-    expect(tabNames()).toEqual(['Состояние', 'Настройки', 'Сайт-прикрытие', 'Блокировки', 'Обслуживание']);
+    expect(tabNames()).toEqual(['Состояние', 'Настройки', 'Сайт-прикрытие', 'Блокировки', 'Логи', 'Обслуживание']);
     expect(screen.getByTestId('tab-overview')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Применить изменения/ })).toBeInTheDocument();
     expect(screen.getByText(':8443')).toBeInTheDocument();
@@ -78,13 +79,12 @@ describe('NodeDetailPage tabs', () => {
   it('leaves Настройки out on a tproxy server', () => {
     loaded('tproxy');
     renderAt('/nodes/n1?section=proxy');
-    expect(tabNames()).toEqual(['Состояние', 'Сайт-прикрытие', 'Блокировки', 'Обслуживание']);
+    expect(tabNames()).toEqual(['Состояние', 'Сайт-прикрытие', 'Блокировки', 'Логи', 'Обслуживание']);
     expect(screen.getByTestId('tab-overview')).toBeInTheDocument();
   });
 
   it.each([
     ['stats', ''],
-    ['logs', ''],
     ['profiles', ''],
     ['diagnostics', 'checks'],
     ['web', 'web'],
@@ -99,6 +99,21 @@ describe('NodeDetailPage tabs', () => {
     loaded('telemt');
     renderAt('/nodes/n1?section=settings');
     expect(screen.getByTestId('tab-settings')).toBeInTheDocument();
+  });
+
+  it('opens logs from a direct link as a writer', () => {
+    loaded('telemt', true);
+    renderAt('/nodes/n1?section=logs');
+    expect(screen.getByTestId('tab-logs')).toBeVisible();
+  });
+
+  it('does not mount logs even through a direct link as a viewer', () => {
+    vi.mocked(useAuth, { partial: true }).mockReturnValue({ isWriter: false });
+    loaded('telemt');
+    renderAt('/nodes/n1?section=logs');
+    expect(tabNames()).not.toContain('Логи');
+    expect(screen.queryByTestId('tab-logs')).toBeNull();
+    expect(screen.getByTestId('tab-overview')).toBeVisible();
   });
 });
 

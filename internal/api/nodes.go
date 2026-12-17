@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -782,21 +783,36 @@ func (s *Server) handleNodeLogs(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	services := strings.Split(r.URL.Query().Get("services"), ",")
-	if services[0] == "" {
-		// The engine decides which process is "the proxy" on this node. Defaulting to the tproxy
-		// unit on a telemt node asks for logs that will never exist.
-		services = []string{"tproxy-server"}
+	w.Header().Set("Cache-Control", "no-store")
+	// Malformed query strings must not silently drop format=summary and
+	// downgrade the request to a raw stream.
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(query["format"]) > 1 {
+		badRequest(w, "invalid log query")
+		return
+	}
+	service := query.Get("services")
+	if service == "" {
+		service = "tproxy-server"
 		if n.Engine == db.NodeEngineTelemt {
-			services = []string{"telemt"}
+			service = "telemt"
 		}
 	}
-	lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+	lines, _ := strconv.Atoi(query.Get("lines"))
+	switch query.Get("format") {
+	case "summary":
+		s.nodeLogSummary(w, r.Context(), n, query, service, lines)
+		return
+	case "", "sse":
+	default:
+		validation(w, map[string]string{"format": "must be summary or sse"})
+		return
+	}
 	if lines <= 0 || lines > 2000 {
 		lines = 200
 	}
-	follow := r.URL.Query().Get("follow") == "1"
-	ch, err := s.driver.TailLogs(r.Context(), n.ID, services, lines, follow)
+	follow := query.Get("follow") == "1"
+	ch, err := s.driver.TailLogs(r.Context(), n.ID, strings.Split(service, ","), lines, follow)
 	if err != nil {
 		s.driverErr(w, err)
 		return
@@ -808,4 +824,33 @@ func (s *Server) handleNodeLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = sse.send("end", map[string]any{})
+}
+
+func (s *Server) nodeLogSummary(w http.ResponseWriter, ctx context.Context, n db.Node, query url.Values, service string, lines int) {
+	if len(query["services"]) > 1 || !domain.Engine(n.Engine).LogService(service) {
+		validation(w, map[string]string{"services": "choose one service for this engine"})
+		return
+	}
+	if !query.Has("lines") {
+		lines = 200
+	}
+	if lines < 1 || lines > domain.MaxLogSummaryLines || len(query["lines"]) > 1 {
+		validation(w, map[string]string{"lines": "must be between 1 and 500"})
+		return
+	}
+	if query.Has("follow") && (query.Get("follow") != "0" || len(query["follow"]) > 1) {
+		validation(w, map[string]string{"follow": "summaries are snapshots"})
+		return
+	}
+	items, err := s.driver.LogSummary(ctx, n.ID, service, lines)
+	switch {
+	case errors.Is(err, nodedriver.ErrOffline):
+		s.driverErr(w, err)
+	case errors.Is(err, nodedriver.ErrLogSummaryUnavailable):
+		writeError(w, 503, "log_summary_unavailable", "log summaries are unavailable for this service or agent", nil)
+	case err != nil:
+		writeError(w, 502, "node_error", "could not read service events", nil)
+	default:
+		writeJSON(w, 200, map[string]any{"items": items, "total": len(items)})
+	}
 }

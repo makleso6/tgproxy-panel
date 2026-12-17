@@ -190,7 +190,7 @@ func (s *Server) mountProtected(r chi.Router) {
 		r.Get("/profiles", s.handleNodeProfiles)
 		r.Get("/stats", s.handleNodeStats)
 		r.Get("/metrics", s.handleNodeMetrics)
-		r.Get("/logs", s.handleNodeLogs)
+		r.With(RequireRole(writers...)).Get("/logs", s.handleNodeLogs)
 		r.Get("/jobs", s.handleNodeJobs)
 		r.With(RequireRole(writers...)).Post("/restart", s.handleNodeRestart)
 		r.With(RequireRole(writers...)).Post("/apply", s.handleNodeApply)

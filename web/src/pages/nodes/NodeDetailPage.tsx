@@ -19,6 +19,7 @@ import { HelpButton } from '@/help';
 import { ApiError } from '@/lib/api';
 
 import { NodeBlocklist } from './NodeBlocklist';
+import { NodeLogsTab } from './NodeLogsTab';
 import { NodeMaintenanceTab } from './NodeMaintenanceTab';
 import { NodeOverviewTab } from './NodeOverviewTab';
 import { NodeProxyTab } from './NodeProxyTab';
@@ -28,7 +29,7 @@ import { DASH, nodeStatus, shortVersion, telemtVersion } from './nodeDisplay';
 import type { Node } from '@/api/types';
 
 /** Old section names, from links made before their tabs moved into Состояние. */
-const OLD_SECTIONS = { stats: 'overview', web: 'overview', diagnostics: 'overview', logs: 'overview', profiles: 'overview' };
+const OLD_SECTIONS = { stats: 'overview', web: 'overview', diagnostics: 'overview', profiles: 'overview' };
 
 /** One machine fact about the node, as a hairline tag beside the hostname. */
 function MetaTag({ label, value }: { label: string; value: string }) {
@@ -82,8 +83,16 @@ export function NodeDetailPage() {
   const [params] = useSearchParams();
   const nodeQuery = useNode(id ?? '');
   const telemt = nodeQuery.data?.engine === 'telemt';
+  const tabs = [
+    { value: 'overview', label: t('workspace.tab_overview') },
+    ...(telemt ? [{ value: 'proxy', label: t('workspace.tab_proxy') }] : []),
+    { value: 'site', label: t('workspace.tab_site') },
+    { value: 'blocklist', label: t('workspace.tab_blocklist') },
+    ...(isWriter ? [{ value: 'logs', label: t('workspace.tab_logs') }] : []),
+    { value: 'settings', label: t('workspace.tab_settings') },
+  ];
   const [section, setSection] = useSection(
-    telemt ? ['overview', 'proxy', 'site', 'blocklist', 'settings'] : ['overview', 'site', 'blocklist', 'settings'],
+    tabs.map((tab) => tab.value),
     'overview',
     'section',
     OLD_SECTIONS,
@@ -136,13 +145,6 @@ export function NodeDetailPage() {
 
   const node = nodeQuery.data;
   const tls = tlsTag(node);
-  const tabs = [
-    { value: 'overview', label: t('workspace.tab_overview') },
-    ...(telemt ? [{ value: 'proxy', label: t('workspace.tab_proxy') }] : []),
-    { value: 'site', label: t('workspace.tab_site') },
-    { value: 'blocklist', label: t('workspace.tab_blocklist') },
-    { value: 'settings', label: t('workspace.tab_settings') },
-  ];
   const current = tabs.find((tab) => tab.value === section);
 
   return (
@@ -189,6 +191,7 @@ export function NodeDetailPage() {
           ) : (
             <NodeBlocklist node={node} />
           ))}
+        {section === 'logs' && <NodeLogsTab key={node.id} node={node} />}
         {section === 'settings' && <NodeMaintenanceTab node={node} />}
       </section>
     </div>

@@ -21,6 +21,164 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type LogEvent_Level int32
+
+const (
+	LogEvent_UNKNOWN LogEvent_Level = 0
+	LogEvent_INFO    LogEvent_Level = 1
+	LogEvent_WARNING LogEvent_Level = 2
+	LogEvent_ERROR   LogEvent_Level = 3
+)
+
+// Enum value maps for LogEvent_Level.
+var (
+	LogEvent_Level_name = map[int32]string{
+		0: "UNKNOWN",
+		1: "INFO",
+		2: "WARNING",
+		3: "ERROR",
+	}
+	LogEvent_Level_value = map[string]int32{
+		"UNKNOWN": 0,
+		"INFO":    1,
+		"WARNING": 2,
+		"ERROR":   3,
+	}
+)
+
+func (x LogEvent_Level) Enum() *LogEvent_Level {
+	p := new(LogEvent_Level)
+	*p = x
+	return p
+}
+
+func (x LogEvent_Level) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LogEvent_Level) Descriptor() protoreflect.EnumDescriptor {
+	return file_agent_v1_agent_proto_enumTypes[0].Descriptor()
+}
+
+func (LogEvent_Level) Type() protoreflect.EnumType {
+	return &file_agent_v1_agent_proto_enumTypes[0]
+}
+
+func (x LogEvent_Level) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LogEvent_Level.Descriptor instead.
+func (LogEvent_Level) EnumDescriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{51, 0}
+}
+
+type LogEvent_Kind int32
+
+const (
+	LogEvent_OTHER            LogEvent_Kind = 0
+	LogEvent_STARTED          LogEvent_Kind = 1
+	LogEvent_STOPPED          LogEvent_Kind = 2
+	LogEvent_RELOADED         LogEvent_Kind = 3
+	LogEvent_READY            LogEvent_Kind = 4
+	LogEvent_CONNECTED        LogEvent_Kind = 5
+	LogEvent_DISCONNECTED     LogEvent_Kind = 6
+	LogEvent_TIMEOUT          LogEvent_Kind = 7
+	LogEvent_REFUSED          LogEvent_Kind = 8
+	LogEvent_RESET            LogEvent_Kind = 9
+	LogEvent_TLS              LogEvent_Kind = 10
+	LogEvent_CERTIFICATE      LogEvent_Kind = 11
+	LogEvent_DNS              LogEvent_Kind = 12
+	LogEvent_UPSTREAM         LogEvent_Kind = 13
+	LogEvent_AUTH             LogEvent_Kind = 14
+	LogEvent_BIND             LogEvent_Kind = 15
+	LogEvent_PERMISSION       LogEvent_Kind = 16
+	LogEvent_CONFIG           LogEvent_Kind = 17
+	LogEvent_RESOURCE         LogEvent_Kind = 18
+	LogEvent_UNKNOWN_SNI      LogEvent_Kind = 19
+	LogEvent_CONNECTION_ERROR LogEvent_Kind = 20
+	LogEvent_MSS_CONFIGURED   LogEvent_Kind = 21
+)
+
+// Enum value maps for LogEvent_Kind.
+var (
+	LogEvent_Kind_name = map[int32]string{
+		0:  "OTHER",
+		1:  "STARTED",
+		2:  "STOPPED",
+		3:  "RELOADED",
+		4:  "READY",
+		5:  "CONNECTED",
+		6:  "DISCONNECTED",
+		7:  "TIMEOUT",
+		8:  "REFUSED",
+		9:  "RESET",
+		10: "TLS",
+		11: "CERTIFICATE",
+		12: "DNS",
+		13: "UPSTREAM",
+		14: "AUTH",
+		15: "BIND",
+		16: "PERMISSION",
+		17: "CONFIG",
+		18: "RESOURCE",
+		19: "UNKNOWN_SNI",
+		20: "CONNECTION_ERROR",
+		21: "MSS_CONFIGURED",
+	}
+	LogEvent_Kind_value = map[string]int32{
+		"OTHER":            0,
+		"STARTED":          1,
+		"STOPPED":          2,
+		"RELOADED":         3,
+		"READY":            4,
+		"CONNECTED":        5,
+		"DISCONNECTED":     6,
+		"TIMEOUT":          7,
+		"REFUSED":          8,
+		"RESET":            9,
+		"TLS":              10,
+		"CERTIFICATE":      11,
+		"DNS":              12,
+		"UPSTREAM":         13,
+		"AUTH":             14,
+		"BIND":             15,
+		"PERMISSION":       16,
+		"CONFIG":           17,
+		"RESOURCE":         18,
+		"UNKNOWN_SNI":      19,
+		"CONNECTION_ERROR": 20,
+		"MSS_CONFIGURED":   21,
+	}
+)
+
+func (x LogEvent_Kind) Enum() *LogEvent_Kind {
+	p := new(LogEvent_Kind)
+	*p = x
+	return p
+}
+
+func (x LogEvent_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LogEvent_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_agent_v1_agent_proto_enumTypes[1].Descriptor()
+}
+
+func (LogEvent_Kind) Type() protoreflect.EnumType {
+	return &file_agent_v1_agent_proto_enumTypes[1]
+}
+
+func (x LogEvent_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LogEvent_Kind.Descriptor instead.
+func (LogEvent_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{51, 1}
+}
+
 type Envelope struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -2071,6 +2229,7 @@ type Request struct {
 	//	*Request_Cancel
 	//	*Request_Reliability
 	//	*Request_Firewall
+	//	*Request_LogSummary
 	Body          isRequest_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2239,6 +2398,15 @@ func (x *Request) GetFirewall() *FirewallRequest {
 	return nil
 }
 
+func (x *Request) GetLogSummary() *LogSummaryRequest {
+	if x != nil {
+		if x, ok := x.Body.(*Request_LogSummary); ok {
+			return x.LogSummary
+		}
+	}
+	return nil
+}
+
 type isRequest_Body interface {
 	isRequest_Body()
 }
@@ -2299,6 +2467,10 @@ type Request_Firewall struct {
 	Firewall *FirewallRequest `protobuf:"bytes,14,opt,name=firewall,proto3,oneof"`
 }
 
+type Request_LogSummary struct {
+	LogSummary *LogSummaryRequest `protobuf:"bytes,15,opt,name=log_summary,json=logSummary,proto3,oneof"`
+}
+
 func (*Request_Health) isRequest_Body() {}
 
 func (*Request_GetProfiles) isRequest_Body() {}
@@ -2326,6 +2498,8 @@ func (*Request_Cancel) isRequest_Body() {}
 func (*Request_Reliability) isRequest_Body() {}
 
 func (*Request_Firewall) isRequest_Body() {}
+
+func (*Request_LogSummary) isRequest_Body() {}
 
 // CancelRequest ends a streaming request the panel no longer reads. It carries no response: the
 // stream it names answers for itself by finishing. Only log tailing is cancellable - an apply or
@@ -3158,6 +3332,7 @@ type Response struct {
 	//	*Response_TelemtUpdate
 	//	*Response_Reliability
 	//	*Response_Firewall
+	//	*Response_LogSummary
 	Body          isResponse_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3297,6 +3472,15 @@ func (x *Response) GetFirewall() *FirewallStatus {
 	return nil
 }
 
+func (x *Response) GetLogSummary() *LogSummary {
+	if x != nil {
+		if x, ok := x.Body.(*Response_LogSummary); ok {
+			return x.LogSummary
+		}
+	}
+	return nil
+}
+
 type isResponse_Body interface {
 	isResponse_Body()
 }
@@ -3341,6 +3525,10 @@ type Response_Firewall struct {
 	Firewall *FirewallStatus `protobuf:"bytes,11,opt,name=firewall,proto3,oneof"`
 }
 
+type Response_LogSummary struct {
+	LogSummary *LogSummary `protobuf:"bytes,12,opt,name=log_summary,json=logSummary,proto3,oneof"`
+}
+
 func (*Response_Health) isResponse_Body() {}
 
 func (*Response_Profiles) isResponse_Body() {}
@@ -3360,6 +3548,8 @@ func (*Response_TelemtUpdate) isResponse_Body() {}
 func (*Response_Reliability) isResponse_Body() {}
 
 func (*Response_Firewall) isResponse_Body() {}
+
+func (*Response_LogSummary) isResponse_Body() {}
 
 type ApplyResult struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -4062,6 +4252,164 @@ func (x *FirewallStatus) GetError() string {
 	return ""
 }
 
+// Separate from TailLogsRequest so older agents cannot return raw journal entries
+// in response to a request for a summary. Only the agent knows the systemd unit.
+type LogSummaryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Service       string                 `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
+	Lines         uint32                 `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogSummaryRequest) Reset() {
+	*x = LogSummaryRequest{}
+	mi := &file_agent_v1_agent_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogSummaryRequest) ProtoMessage() {}
+
+func (x *LogSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogSummaryRequest.ProtoReflect.Descriptor instead.
+func (*LogSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *LogSummaryRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *LogSummaryRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+type LogSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*LogEvent            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogSummary) Reset() {
+	*x = LogSummary{}
+	mi := &file_agent_v1_agent_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogSummary) ProtoMessage() {}
+
+func (x *LogSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogSummary.ProtoReflect.Descriptor instead.
+func (*LogSummary) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *LogSummary) GetItems() []*LogEvent {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type LogEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UnixMs        int64                  `protobuf:"varint,1,opt,name=unix_ms,json=unixMs,proto3" json:"unix_ms,omitempty"`
+	Level         LogEvent_Level         `protobuf:"varint,2,opt,name=level,proto3,enum=agent.v1.LogEvent_Level" json:"level,omitempty"`
+	Kind          LogEvent_Kind          `protobuf:"varint,3,opt,name=kind,proto3,enum=agent.v1.LogEvent_Kind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogEvent) Reset() {
+	*x = LogEvent{}
+	mi := &file_agent_v1_agent_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogEvent) ProtoMessage() {}
+
+func (x *LogEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogEvent.ProtoReflect.Descriptor instead.
+func (*LogEvent) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *LogEvent) GetUnixMs() int64 {
+	if x != nil {
+		return x.UnixMs
+	}
+	return 0
+}
+
+func (x *LogEvent) GetLevel() LogEvent_Level {
+	if x != nil {
+		return x.Level
+	}
+	return LogEvent_UNKNOWN
+}
+
+func (x *LogEvent) GetKind() LogEvent_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return LogEvent_OTHER
+}
+
 var File_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_agent_v1_agent_proto_rawDesc = "" +
@@ -4258,7 +4606,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\acontent\x18\x02 \x01(\fR\acontent\"6\n" +
 	"\n" +
 	"SiteBundle\x12(\n" +
-	"\x05files\x18\x01 \x03(\v2\x12.agent.v1.SiteFileR\x05files\"\xe1\x06\n" +
+	"\x05files\x18\x01 \x03(\v2\x12.agent.v1.SiteFileR\x05files\"\xa1\a\n" +
 	"\aRequest\x121\n" +
 	"\x06health\x18\x01 \x01(\v2\x17.agent.v1.HealthRequestH\x00R\x06health\x12A\n" +
 	"\fget_profiles\x18\x02 \x01(\v2\x1c.agent.v1.GetProfilesRequestH\x00R\vgetProfiles\x12.\n" +
@@ -4275,7 +4623,9 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"webControl\x121\n" +
 	"\x06cancel\x18\f \x01(\v2\x17.agent.v1.CancelRequestH\x00R\x06cancel\x12@\n" +
 	"\vreliability\x18\r \x01(\v2\x1c.agent.v1.ReliabilityRequestH\x00R\vreliability\x127\n" +
-	"\bfirewall\x18\x0e \x01(\v2\x19.agent.v1.FirewallRequestH\x00R\bfirewallB\x06\n" +
+	"\bfirewall\x18\x0e \x01(\v2\x19.agent.v1.FirewallRequestH\x00R\bfirewall\x12>\n" +
+	"\vlog_summary\x18\x0f \x01(\v2\x1b.agent.v1.LogSummaryRequestH\x00R\n" +
+	"logSummaryB\x06\n" +
 	"\x04body\".\n" +
 	"\rCancelRequest\x12\x1d\n" +
 	"\n" +
@@ -4341,7 +4691,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\bservices\x18\x01 \x03(\tR\bservices\x12\x14\n" +
 	"\x05lines\x18\x02 \x01(\x05R\x05lines\x12\x16\n" +
 	"\x06follow\x18\x03 \x01(\bR\x06follow\"\x15\n" +
-	"\x13RestartRelayRequest\"\xad\x04\n" +
+	"\x13RestartRelayRequest\"\xe6\x04\n" +
 	"\bResponse\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x120\n" +
 	"\x06health\x18\x02 \x01(\v2\x16.agent.v1.HealthReportH\x00R\x06health\x124\n" +
@@ -4354,7 +4704,9 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\rtelemt_update\x18\t \x01(\v2\x16.agent.v1.TelemtUpdateH\x00R\ftelemtUpdate\x12A\n" +
 	"\vreliability\x18\n" +
 	" \x01(\v2\x1d.agent.v1.ReliabilityResponseH\x00R\vreliability\x126\n" +
-	"\bfirewall\x18\v \x01(\v2\x18.agent.v1.FirewallStatusH\x00R\bfirewallB\x06\n" +
+	"\bfirewall\x18\v \x01(\v2\x18.agent.v1.FirewallStatusH\x00R\bfirewall\x127\n" +
+	"\vlog_summary\x18\f \x01(\v2\x14.agent.v1.LogSummaryH\x00R\n" +
+	"logSummaryB\x06\n" +
 	"\x04body\"\xfa\x02\n" +
 	"\vApplyResult\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12'\n" +
@@ -4406,7 +4758,48 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fdropped_packets\x18\x03 \x01(\x04R\x0edroppedPackets\x12#\n" +
 	"\rdropped_bytes\x18\x04 \x01(\x04R\fdroppedBytes\x125\n" +
 	"\bcounters\x18\x05 \x03(\v2\x19.agent.v1.FirewallCounterR\bcounters\x12\x14\n" +
-	"\x05error\x18\x06 \x01(\tR\x05error2E\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"C\n" +
+	"\x11LogSummaryRequest\x12\x18\n" +
+	"\aservice\x18\x01 \x01(\tR\aservice\x12\x14\n" +
+	"\x05lines\x18\x02 \x01(\rR\x05lines\"6\n" +
+	"\n" +
+	"LogSummary\x12(\n" +
+	"\x05items\x18\x01 \x03(\v2\x12.agent.v1.LogEventR\x05items\"\xef\x03\n" +
+	"\bLogEvent\x12\x17\n" +
+	"\aunix_ms\x18\x01 \x01(\x03R\x06unixMs\x12.\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x18.agent.v1.LogEvent.LevelR\x05level\x12+\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x17.agent.v1.LogEvent.KindR\x04kind\"6\n" +
+	"\x05Level\x12\v\n" +
+	"\aUNKNOWN\x10\x00\x12\b\n" +
+	"\x04INFO\x10\x01\x12\v\n" +
+	"\aWARNING\x10\x02\x12\t\n" +
+	"\x05ERROR\x10\x03\"\xb4\x02\n" +
+	"\x04Kind\x12\t\n" +
+	"\x05OTHER\x10\x00\x12\v\n" +
+	"\aSTARTED\x10\x01\x12\v\n" +
+	"\aSTOPPED\x10\x02\x12\f\n" +
+	"\bRELOADED\x10\x03\x12\t\n" +
+	"\x05READY\x10\x04\x12\r\n" +
+	"\tCONNECTED\x10\x05\x12\x10\n" +
+	"\fDISCONNECTED\x10\x06\x12\v\n" +
+	"\aTIMEOUT\x10\a\x12\v\n" +
+	"\aREFUSED\x10\b\x12\t\n" +
+	"\x05RESET\x10\t\x12\a\n" +
+	"\x03TLS\x10\n" +
+	"\x12\x0f\n" +
+	"\vCERTIFICATE\x10\v\x12\a\n" +
+	"\x03DNS\x10\f\x12\f\n" +
+	"\bUPSTREAM\x10\r\x12\b\n" +
+	"\x04AUTH\x10\x0e\x12\b\n" +
+	"\x04BIND\x10\x0f\x12\x0e\n" +
+	"\n" +
+	"PERMISSION\x10\x10\x12\n" +
+	"\n" +
+	"\x06CONFIG\x10\x11\x12\f\n" +
+	"\bRESOURCE\x10\x12\x12\x0f\n" +
+	"\vUNKNOWN_SNI\x10\x13\x12\x14\n" +
+	"\x10CONNECTION_ERROR\x10\x14\x12\x12\n" +
+	"\x0eMSS_CONFIGURED\x10\x152E\n" +
 	"\fAgentGateway\x125\n" +
 	"\aSession\x12\x12.agent.v1.Envelope\x1a\x12.agent.v1.Envelope(\x010\x01B#Z!tgwebproxy/proto/agent/v1;agentv1b\x06proto3"
 
@@ -4422,129 +4815,140 @@ func file_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_agent_v1_agent_proto_rawDescData
 }
 
-var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_agent_v1_agent_proto_goTypes = []any{
-	(*Envelope)(nil),                  // 0: agent.v1.Envelope
-	(*Hello)(nil),                     // 1: agent.v1.Hello
-	(*Heartbeat)(nil),                 // 2: agent.v1.Heartbeat
-	(*HealthReport)(nil),              // 3: agent.v1.HealthReport
-	(*WebCounterSample)(nil),          // 4: agent.v1.WebCounterSample
-	(*WebCounterFamily)(nil),          // 5: agent.v1.WebCounterFamily
-	(*WebLearningState)(nil),          // 6: agent.v1.WebLearningState
-	(*WebDrainState)(nil),             // 7: agent.v1.WebDrainState
-	(*WebLifecycleState)(nil),         // 8: agent.v1.WebLifecycleState
-	(*WebCapacityResource)(nil),       // 9: agent.v1.WebCapacityResource
-	(*WebCapacityState)(nil),          // 10: agent.v1.WebCapacityState
-	(*WebRuntimeState)(nil),           // 11: agent.v1.WebRuntimeState
-	(*WebTelemetry)(nil),              // 12: agent.v1.WebTelemetry
-	(*TelemtCapabilities)(nil),        // 13: agent.v1.TelemtCapabilities
-	(*DcLatency)(nil),                 // 14: agent.v1.DcLatency
-	(*ProfileLimits)(nil),             // 15: agent.v1.ProfileLimits
-	(*Profile)(nil),                   // 16: agent.v1.Profile
-	(*ProfilesFile)(nil),              // 17: agent.v1.ProfilesFile
-	(*WebTimeouts)(nil),               // 18: agent.v1.WebTimeouts
-	(*WebPolicy)(nil),                 // 19: agent.v1.WebPolicy
-	(*SiteFile)(nil),                  // 20: agent.v1.SiteFile
-	(*SiteBundle)(nil),                // 21: agent.v1.SiteBundle
-	(*Request)(nil),                   // 22: agent.v1.Request
-	(*CancelRequest)(nil),             // 23: agent.v1.CancelRequest
-	(*HealthRequest)(nil),             // 24: agent.v1.HealthRequest
-	(*GetProfilesRequest)(nil),        // 25: agent.v1.GetProfilesRequest
-	(*ApplyRequest)(nil),              // 26: agent.v1.ApplyRequest
-	(*UpdateTelemtRequest)(nil),       // 27: agent.v1.UpdateTelemtRequest
-	(*TelemtUpdateStatusRequest)(nil), // 28: agent.v1.TelemtUpdateStatusRequest
-	(*UpdateStep)(nil),                // 29: agent.v1.UpdateStep
-	(*TelemtUpdate)(nil),              // 30: agent.v1.TelemtUpdate
-	(*GetSiteRequest)(nil),            // 31: agent.v1.GetSiteRequest
-	(*MetricsRequest)(nil),            // 32: agent.v1.MetricsRequest
-	(*StatsRequest)(nil),              // 33: agent.v1.StatsRequest
-	(*TailLogsRequest)(nil),           // 34: agent.v1.TailLogsRequest
-	(*RestartRelayRequest)(nil),       // 35: agent.v1.RestartRelayRequest
-	(*Response)(nil),                  // 36: agent.v1.Response
-	(*ApplyResult)(nil),               // 37: agent.v1.ApplyResult
-	(*MetricsText)(nil),               // 38: agent.v1.MetricsText
-	(*StatsMap)(nil),                  // 39: agent.v1.StatsMap
-	(*Empty)(nil),                     // 40: agent.v1.Empty
-	(*LogLine)(nil),                   // 41: agent.v1.LogLine
-	(*LogChunk)(nil),                  // 42: agent.v1.LogChunk
-	(*WebControlRequest)(nil),         // 43: agent.v1.WebControlRequest
-	(*ReliabilityRequest)(nil),        // 44: agent.v1.ReliabilityRequest
-	(*ReliabilityResponse)(nil),       // 45: agent.v1.ReliabilityResponse
-	(*FirewallRequest)(nil),           // 46: agent.v1.FirewallRequest
-	(*FirewallCounter)(nil),           // 47: agent.v1.FirewallCounter
-	(*FirewallStatus)(nil),            // 48: agent.v1.FirewallStatus
-	nil,                               // 49: agent.v1.TelemtCapabilities.SupportedEntry
-	nil,                               // 50: agent.v1.StatsMap.ValuesEntry
+	(LogEvent_Level)(0),               // 0: agent.v1.LogEvent.Level
+	(LogEvent_Kind)(0),                // 1: agent.v1.LogEvent.Kind
+	(*Envelope)(nil),                  // 2: agent.v1.Envelope
+	(*Hello)(nil),                     // 3: agent.v1.Hello
+	(*Heartbeat)(nil),                 // 4: agent.v1.Heartbeat
+	(*HealthReport)(nil),              // 5: agent.v1.HealthReport
+	(*WebCounterSample)(nil),          // 6: agent.v1.WebCounterSample
+	(*WebCounterFamily)(nil),          // 7: agent.v1.WebCounterFamily
+	(*WebLearningState)(nil),          // 8: agent.v1.WebLearningState
+	(*WebDrainState)(nil),             // 9: agent.v1.WebDrainState
+	(*WebLifecycleState)(nil),         // 10: agent.v1.WebLifecycleState
+	(*WebCapacityResource)(nil),       // 11: agent.v1.WebCapacityResource
+	(*WebCapacityState)(nil),          // 12: agent.v1.WebCapacityState
+	(*WebRuntimeState)(nil),           // 13: agent.v1.WebRuntimeState
+	(*WebTelemetry)(nil),              // 14: agent.v1.WebTelemetry
+	(*TelemtCapabilities)(nil),        // 15: agent.v1.TelemtCapabilities
+	(*DcLatency)(nil),                 // 16: agent.v1.DcLatency
+	(*ProfileLimits)(nil),             // 17: agent.v1.ProfileLimits
+	(*Profile)(nil),                   // 18: agent.v1.Profile
+	(*ProfilesFile)(nil),              // 19: agent.v1.ProfilesFile
+	(*WebTimeouts)(nil),               // 20: agent.v1.WebTimeouts
+	(*WebPolicy)(nil),                 // 21: agent.v1.WebPolicy
+	(*SiteFile)(nil),                  // 22: agent.v1.SiteFile
+	(*SiteBundle)(nil),                // 23: agent.v1.SiteBundle
+	(*Request)(nil),                   // 24: agent.v1.Request
+	(*CancelRequest)(nil),             // 25: agent.v1.CancelRequest
+	(*HealthRequest)(nil),             // 26: agent.v1.HealthRequest
+	(*GetProfilesRequest)(nil),        // 27: agent.v1.GetProfilesRequest
+	(*ApplyRequest)(nil),              // 28: agent.v1.ApplyRequest
+	(*UpdateTelemtRequest)(nil),       // 29: agent.v1.UpdateTelemtRequest
+	(*TelemtUpdateStatusRequest)(nil), // 30: agent.v1.TelemtUpdateStatusRequest
+	(*UpdateStep)(nil),                // 31: agent.v1.UpdateStep
+	(*TelemtUpdate)(nil),              // 32: agent.v1.TelemtUpdate
+	(*GetSiteRequest)(nil),            // 33: agent.v1.GetSiteRequest
+	(*MetricsRequest)(nil),            // 34: agent.v1.MetricsRequest
+	(*StatsRequest)(nil),              // 35: agent.v1.StatsRequest
+	(*TailLogsRequest)(nil),           // 36: agent.v1.TailLogsRequest
+	(*RestartRelayRequest)(nil),       // 37: agent.v1.RestartRelayRequest
+	(*Response)(nil),                  // 38: agent.v1.Response
+	(*ApplyResult)(nil),               // 39: agent.v1.ApplyResult
+	(*MetricsText)(nil),               // 40: agent.v1.MetricsText
+	(*StatsMap)(nil),                  // 41: agent.v1.StatsMap
+	(*Empty)(nil),                     // 42: agent.v1.Empty
+	(*LogLine)(nil),                   // 43: agent.v1.LogLine
+	(*LogChunk)(nil),                  // 44: agent.v1.LogChunk
+	(*WebControlRequest)(nil),         // 45: agent.v1.WebControlRequest
+	(*ReliabilityRequest)(nil),        // 46: agent.v1.ReliabilityRequest
+	(*ReliabilityResponse)(nil),       // 47: agent.v1.ReliabilityResponse
+	(*FirewallRequest)(nil),           // 48: agent.v1.FirewallRequest
+	(*FirewallCounter)(nil),           // 49: agent.v1.FirewallCounter
+	(*FirewallStatus)(nil),            // 50: agent.v1.FirewallStatus
+	(*LogSummaryRequest)(nil),         // 51: agent.v1.LogSummaryRequest
+	(*LogSummary)(nil),                // 52: agent.v1.LogSummary
+	(*LogEvent)(nil),                  // 53: agent.v1.LogEvent
+	nil,                               // 54: agent.v1.TelemtCapabilities.SupportedEntry
+	nil,                               // 55: agent.v1.StatsMap.ValuesEntry
 }
 var file_agent_v1_agent_proto_depIdxs = []int32{
-	1,  // 0: agent.v1.Envelope.hello:type_name -> agent.v1.Hello
-	2,  // 1: agent.v1.Envelope.heartbeat:type_name -> agent.v1.Heartbeat
-	22, // 2: agent.v1.Envelope.request:type_name -> agent.v1.Request
-	36, // 3: agent.v1.Envelope.response:type_name -> agent.v1.Response
-	42, // 4: agent.v1.Envelope.log_chunk:type_name -> agent.v1.LogChunk
-	3,  // 5: agent.v1.Heartbeat.health:type_name -> agent.v1.HealthReport
-	14, // 6: agent.v1.HealthReport.dcs:type_name -> agent.v1.DcLatency
-	12, // 7: agent.v1.HealthReport.web:type_name -> agent.v1.WebTelemetry
-	13, // 8: agent.v1.HealthReport.capabilities:type_name -> agent.v1.TelemtCapabilities
-	48, // 9: agent.v1.HealthReport.firewall:type_name -> agent.v1.FirewallStatus
-	4,  // 10: agent.v1.WebCounterFamily.samples:type_name -> agent.v1.WebCounterSample
-	7,  // 11: agent.v1.WebLifecycleState.drain:type_name -> agent.v1.WebDrainState
-	9,  // 12: agent.v1.WebCapacityState.resources:type_name -> agent.v1.WebCapacityResource
-	5,  // 13: agent.v1.WebCapacityState.overload_outcomes:type_name -> agent.v1.WebCounterFamily
-	6,  // 14: agent.v1.WebRuntimeState.learning:type_name -> agent.v1.WebLearningState
-	8,  // 15: agent.v1.WebRuntimeState.lifecycle:type_name -> agent.v1.WebLifecycleState
-	10, // 16: agent.v1.WebRuntimeState.capacity:type_name -> agent.v1.WebCapacityState
-	5,  // 17: agent.v1.WebTelemetry.carrier_selections:type_name -> agent.v1.WebCounterFamily
-	5,  // 18: agent.v1.WebTelemetry.carrier_failures:type_name -> agent.v1.WebCounterFamily
-	5,  // 19: agent.v1.WebTelemetry.learning_outcomes:type_name -> agent.v1.WebCounterFamily
-	5,  // 20: agent.v1.WebTelemetry.learning_entries:type_name -> agent.v1.WebCounterFamily
-	5,  // 21: agent.v1.WebTelemetry.rejections:type_name -> agent.v1.WebCounterFamily
-	5,  // 22: agent.v1.WebTelemetry.session_closures:type_name -> agent.v1.WebCounterFamily
-	5,  // 23: agent.v1.WebTelemetry.bridge_recovery:type_name -> agent.v1.WebCounterFamily
-	11, // 24: agent.v1.WebTelemetry.runtime:type_name -> agent.v1.WebRuntimeState
-	49, // 25: agent.v1.TelemtCapabilities.supported:type_name -> agent.v1.TelemtCapabilities.SupportedEntry
-	15, // 26: agent.v1.Profile.limits:type_name -> agent.v1.ProfileLimits
-	16, // 27: agent.v1.ProfilesFile.profiles:type_name -> agent.v1.Profile
-	18, // 28: agent.v1.WebPolicy.timeouts:type_name -> agent.v1.WebTimeouts
-	20, // 29: agent.v1.SiteBundle.files:type_name -> agent.v1.SiteFile
-	24, // 30: agent.v1.Request.health:type_name -> agent.v1.HealthRequest
-	25, // 31: agent.v1.Request.get_profiles:type_name -> agent.v1.GetProfilesRequest
-	26, // 32: agent.v1.Request.apply:type_name -> agent.v1.ApplyRequest
-	31, // 33: agent.v1.Request.get_site:type_name -> agent.v1.GetSiteRequest
-	32, // 34: agent.v1.Request.metrics:type_name -> agent.v1.MetricsRequest
-	33, // 35: agent.v1.Request.stats:type_name -> agent.v1.StatsRequest
-	34, // 36: agent.v1.Request.tail_logs:type_name -> agent.v1.TailLogsRequest
-	35, // 37: agent.v1.Request.restart_relay:type_name -> agent.v1.RestartRelayRequest
-	27, // 38: agent.v1.Request.update_telemt:type_name -> agent.v1.UpdateTelemtRequest
-	28, // 39: agent.v1.Request.telemt_update_status:type_name -> agent.v1.TelemtUpdateStatusRequest
-	43, // 40: agent.v1.Request.web_control:type_name -> agent.v1.WebControlRequest
-	23, // 41: agent.v1.Request.cancel:type_name -> agent.v1.CancelRequest
-	44, // 42: agent.v1.Request.reliability:type_name -> agent.v1.ReliabilityRequest
-	46, // 43: agent.v1.Request.firewall:type_name -> agent.v1.FirewallRequest
-	16, // 44: agent.v1.ApplyRequest.profiles:type_name -> agent.v1.Profile
-	21, // 45: agent.v1.ApplyRequest.site:type_name -> agent.v1.SiteBundle
-	19, // 46: agent.v1.ApplyRequest.web_policy:type_name -> agent.v1.WebPolicy
-	29, // 47: agent.v1.TelemtUpdate.steps:type_name -> agent.v1.UpdateStep
-	3,  // 48: agent.v1.Response.health:type_name -> agent.v1.HealthReport
-	17, // 49: agent.v1.Response.profiles:type_name -> agent.v1.ProfilesFile
-	37, // 50: agent.v1.Response.apply:type_name -> agent.v1.ApplyResult
-	21, // 51: agent.v1.Response.site:type_name -> agent.v1.SiteBundle
-	38, // 52: agent.v1.Response.metrics:type_name -> agent.v1.MetricsText
-	39, // 53: agent.v1.Response.stats:type_name -> agent.v1.StatsMap
-	40, // 54: agent.v1.Response.empty:type_name -> agent.v1.Empty
-	30, // 55: agent.v1.Response.telemt_update:type_name -> agent.v1.TelemtUpdate
-	45, // 56: agent.v1.Response.reliability:type_name -> agent.v1.ReliabilityResponse
-	48, // 57: agent.v1.Response.firewall:type_name -> agent.v1.FirewallStatus
-	50, // 58: agent.v1.StatsMap.values:type_name -> agent.v1.StatsMap.ValuesEntry
-	41, // 59: agent.v1.LogChunk.lines:type_name -> agent.v1.LogLine
-	47, // 60: agent.v1.FirewallStatus.counters:type_name -> agent.v1.FirewallCounter
-	0,  // 61: agent.v1.AgentGateway.Session:input_type -> agent.v1.Envelope
-	0,  // 62: agent.v1.AgentGateway.Session:output_type -> agent.v1.Envelope
-	62, // [62:63] is the sub-list for method output_type
-	61, // [61:62] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	3,  // 0: agent.v1.Envelope.hello:type_name -> agent.v1.Hello
+	4,  // 1: agent.v1.Envelope.heartbeat:type_name -> agent.v1.Heartbeat
+	24, // 2: agent.v1.Envelope.request:type_name -> agent.v1.Request
+	38, // 3: agent.v1.Envelope.response:type_name -> agent.v1.Response
+	44, // 4: agent.v1.Envelope.log_chunk:type_name -> agent.v1.LogChunk
+	5,  // 5: agent.v1.Heartbeat.health:type_name -> agent.v1.HealthReport
+	16, // 6: agent.v1.HealthReport.dcs:type_name -> agent.v1.DcLatency
+	14, // 7: agent.v1.HealthReport.web:type_name -> agent.v1.WebTelemetry
+	15, // 8: agent.v1.HealthReport.capabilities:type_name -> agent.v1.TelemtCapabilities
+	50, // 9: agent.v1.HealthReport.firewall:type_name -> agent.v1.FirewallStatus
+	6,  // 10: agent.v1.WebCounterFamily.samples:type_name -> agent.v1.WebCounterSample
+	9,  // 11: agent.v1.WebLifecycleState.drain:type_name -> agent.v1.WebDrainState
+	11, // 12: agent.v1.WebCapacityState.resources:type_name -> agent.v1.WebCapacityResource
+	7,  // 13: agent.v1.WebCapacityState.overload_outcomes:type_name -> agent.v1.WebCounterFamily
+	8,  // 14: agent.v1.WebRuntimeState.learning:type_name -> agent.v1.WebLearningState
+	10, // 15: agent.v1.WebRuntimeState.lifecycle:type_name -> agent.v1.WebLifecycleState
+	12, // 16: agent.v1.WebRuntimeState.capacity:type_name -> agent.v1.WebCapacityState
+	7,  // 17: agent.v1.WebTelemetry.carrier_selections:type_name -> agent.v1.WebCounterFamily
+	7,  // 18: agent.v1.WebTelemetry.carrier_failures:type_name -> agent.v1.WebCounterFamily
+	7,  // 19: agent.v1.WebTelemetry.learning_outcomes:type_name -> agent.v1.WebCounterFamily
+	7,  // 20: agent.v1.WebTelemetry.learning_entries:type_name -> agent.v1.WebCounterFamily
+	7,  // 21: agent.v1.WebTelemetry.rejections:type_name -> agent.v1.WebCounterFamily
+	7,  // 22: agent.v1.WebTelemetry.session_closures:type_name -> agent.v1.WebCounterFamily
+	7,  // 23: agent.v1.WebTelemetry.bridge_recovery:type_name -> agent.v1.WebCounterFamily
+	13, // 24: agent.v1.WebTelemetry.runtime:type_name -> agent.v1.WebRuntimeState
+	54, // 25: agent.v1.TelemtCapabilities.supported:type_name -> agent.v1.TelemtCapabilities.SupportedEntry
+	17, // 26: agent.v1.Profile.limits:type_name -> agent.v1.ProfileLimits
+	18, // 27: agent.v1.ProfilesFile.profiles:type_name -> agent.v1.Profile
+	20, // 28: agent.v1.WebPolicy.timeouts:type_name -> agent.v1.WebTimeouts
+	22, // 29: agent.v1.SiteBundle.files:type_name -> agent.v1.SiteFile
+	26, // 30: agent.v1.Request.health:type_name -> agent.v1.HealthRequest
+	27, // 31: agent.v1.Request.get_profiles:type_name -> agent.v1.GetProfilesRequest
+	28, // 32: agent.v1.Request.apply:type_name -> agent.v1.ApplyRequest
+	33, // 33: agent.v1.Request.get_site:type_name -> agent.v1.GetSiteRequest
+	34, // 34: agent.v1.Request.metrics:type_name -> agent.v1.MetricsRequest
+	35, // 35: agent.v1.Request.stats:type_name -> agent.v1.StatsRequest
+	36, // 36: agent.v1.Request.tail_logs:type_name -> agent.v1.TailLogsRequest
+	37, // 37: agent.v1.Request.restart_relay:type_name -> agent.v1.RestartRelayRequest
+	29, // 38: agent.v1.Request.update_telemt:type_name -> agent.v1.UpdateTelemtRequest
+	30, // 39: agent.v1.Request.telemt_update_status:type_name -> agent.v1.TelemtUpdateStatusRequest
+	45, // 40: agent.v1.Request.web_control:type_name -> agent.v1.WebControlRequest
+	25, // 41: agent.v1.Request.cancel:type_name -> agent.v1.CancelRequest
+	46, // 42: agent.v1.Request.reliability:type_name -> agent.v1.ReliabilityRequest
+	48, // 43: agent.v1.Request.firewall:type_name -> agent.v1.FirewallRequest
+	51, // 44: agent.v1.Request.log_summary:type_name -> agent.v1.LogSummaryRequest
+	18, // 45: agent.v1.ApplyRequest.profiles:type_name -> agent.v1.Profile
+	23, // 46: agent.v1.ApplyRequest.site:type_name -> agent.v1.SiteBundle
+	21, // 47: agent.v1.ApplyRequest.web_policy:type_name -> agent.v1.WebPolicy
+	31, // 48: agent.v1.TelemtUpdate.steps:type_name -> agent.v1.UpdateStep
+	5,  // 49: agent.v1.Response.health:type_name -> agent.v1.HealthReport
+	19, // 50: agent.v1.Response.profiles:type_name -> agent.v1.ProfilesFile
+	39, // 51: agent.v1.Response.apply:type_name -> agent.v1.ApplyResult
+	23, // 52: agent.v1.Response.site:type_name -> agent.v1.SiteBundle
+	40, // 53: agent.v1.Response.metrics:type_name -> agent.v1.MetricsText
+	41, // 54: agent.v1.Response.stats:type_name -> agent.v1.StatsMap
+	42, // 55: agent.v1.Response.empty:type_name -> agent.v1.Empty
+	32, // 56: agent.v1.Response.telemt_update:type_name -> agent.v1.TelemtUpdate
+	47, // 57: agent.v1.Response.reliability:type_name -> agent.v1.ReliabilityResponse
+	50, // 58: agent.v1.Response.firewall:type_name -> agent.v1.FirewallStatus
+	52, // 59: agent.v1.Response.log_summary:type_name -> agent.v1.LogSummary
+	55, // 60: agent.v1.StatsMap.values:type_name -> agent.v1.StatsMap.ValuesEntry
+	43, // 61: agent.v1.LogChunk.lines:type_name -> agent.v1.LogLine
+	49, // 62: agent.v1.FirewallStatus.counters:type_name -> agent.v1.FirewallCounter
+	53, // 63: agent.v1.LogSummary.items:type_name -> agent.v1.LogEvent
+	0,  // 64: agent.v1.LogEvent.level:type_name -> agent.v1.LogEvent.Level
+	1,  // 65: agent.v1.LogEvent.kind:type_name -> agent.v1.LogEvent.Kind
+	2,  // 66: agent.v1.AgentGateway.Session:input_type -> agent.v1.Envelope
+	2,  // 67: agent.v1.AgentGateway.Session:output_type -> agent.v1.Envelope
+	67, // [67:68] is the sub-list for method output_type
+	66, // [66:67] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }
@@ -4576,6 +4980,7 @@ func file_agent_v1_agent_proto_init() {
 		(*Request_Cancel)(nil),
 		(*Request_Reliability)(nil),
 		(*Request_Firewall)(nil),
+		(*Request_LogSummary)(nil),
 	}
 	file_agent_v1_agent_proto_msgTypes[36].OneofWrappers = []any{
 		(*Response_Health)(nil),
@@ -4588,6 +4993,7 @@ func file_agent_v1_agent_proto_init() {
 		(*Response_TelemtUpdate)(nil),
 		(*Response_Reliability)(nil),
 		(*Response_Firewall)(nil),
+		(*Response_LogSummary)(nil),
 	}
 	file_agent_v1_agent_proto_msgTypes[37].OneofWrappers = []any{}
 	type x struct{}
@@ -4595,13 +5001,14 @@ func file_agent_v1_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_v1_agent_proto_rawDesc), len(file_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   51,
+			NumEnums:      2,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_agent_v1_agent_proto_goTypes,
 		DependencyIndexes: file_agent_v1_agent_proto_depIdxs,
+		EnumInfos:         file_agent_v1_agent_proto_enumTypes,
 		MessageInfos:      file_agent_v1_agent_proto_msgTypes,
 	}.Build()
 	File_agent_v1_agent_proto = out.File

@@ -301,9 +301,10 @@ func openAPIParameters(route APIRoute) []any {
 		query("limit", apiSchema{"type": "integer", "minimum": 1, "maximum": 100, "default": 20}, "Maximum history entries.")
 	}
 	if strings.HasSuffix(path, "/logs") {
-		query("services", apiString(), "Comma-separated systemd service names; defaults to telemt or tproxy-server for the node engine.")
-		query("lines", apiSchema{"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}, "Initial log lines; invalid values fall back to 200.")
-		query("follow", apiSchema{"type": "string", "enum": []string{"0", "1"}}, "1 streams new lines as server-sent events.")
+		query("format", apiSchema{"type": "string", "enum": []string{"sse", "summary"}, "default": "sse"}, "Use summary for a JSON snapshot containing event categories only. The legacy SSE stream contains raw journal lines.")
+		query("services", apiString(), "Summary accepts a single service: telemt or tproxy-server and mtproxy depending on engine, caddy, or tgwp-agent. Defaults to the proxy engine. SSE accepts comma-separated names.")
+		query("lines", apiSchema{"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}, "Summary accepts 1 to 500 events. Invalid SSE sizes fall back to 200.")
+		query("follow", apiSchema{"type": "string", "enum": []string{"0", "1"}}, "1 streams new lines in SSE mode only.")
 	}
 	if strings.HasSuffix(path, "/profiles") {
 		query("live", apiSchema{"type": "string", "enum": []string{"0", "1"}}, "1 requests profiles from the online node.")
@@ -374,7 +375,18 @@ func openAPIResponses(route APIRoute) map[string]any {
 	case strings.HasSuffix(path, "/site/preview"):
 		media, schema = "text/html", apiString()
 	case strings.HasSuffix(path, "/logs"):
-		media, schema = "text/event-stream", apiString()
+		item := apiObject(map[string]any{
+			"time":  apiSchema{"type": "string", "format": "date-time", "nullable": true},
+			"level": apiSchema{"type": "string", "enum": []string{"error", "warning", "info", "unknown"}},
+			"event": apiSchema{"type": "string", "enum": []string{"started", "stopped", "reloaded", "ready", "connected", "disconnected", "timeout", "refused", "reset", "tls", "certificate", "dns", "upstream", "auth", "bind", "permission", "config", "resource", "unknown_sni", "connection_error", "mss_configured", "other"}},
+		}, "time", "level", "event")
+		responses["200"] = apiSchema{"description": "Admin or owner. Summary events are oldest first. Raw SSE access is limited to the agent's allowed units.", "content": apiSchema{
+			"text/event-stream": apiSchema{"schema": apiString()},
+			"application/json":  apiSchema{"schema": apiObject(map[string]any{"items": apiArray(item), "total": apiSchema{"type": "integer"}}, "items", "total")},
+		}}
+		responses["502"] = apiSchema{"description": "Could not read the node journal."}
+		responses["503"] = apiSchema{"description": "Node offline or summaries unavailable for the selected service or agent."}
+		return responses
 	case path == "/nodes/{id}/metrics":
 		media, schema = "text/plain", apiString()
 	}

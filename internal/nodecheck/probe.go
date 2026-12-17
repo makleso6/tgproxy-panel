@@ -56,14 +56,15 @@ func (c *Checker) LookupIPs(ctx context.Context, timeout time.Duration, host str
 }
 
 // DialTCP opens and closes one TCP connection to host:port within timeout.
-func (c *Checker) DialTCP(ctx context.Context, timeout time.Duration, host, port string) error {
+// The first result is the socket's effective send MSS in bytes, or zero when unavailable.
+func (c *Checker) DialTCP(ctx context.Context, timeout time.Duration, host, port string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	conn, err := c.dial(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return conn.Close()
+	return tcpSendMSS(conn), conn.Close()
 }
 
 // ProbeTLS handshakes with host:port offering serverName as the SNI and alpn as the protocol

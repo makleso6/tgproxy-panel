@@ -531,7 +531,7 @@
     "detail_reliability_reserve": "running on the reserve route",
     "detail_actions": "Actions",
     "detail_actions_hint": "A restart drops the current connections; Telegram clients reconnect on their own. A new install command cancels the previous one.",
-    "detail_logs_docs": "Service logs are read on the server itself over SSH. Ready-made commands are in the “Server logs” section of",
+    "detail_logs_docs": "The owner and administrators can see service events on the Logs tab. For full logs over SSH, see the commands in the “Server logs” section of",
     "detail_logs_docs_file": "docs/runbook.md",
     "detail_history_last": "{{status}}, {{ago}}",
     "detail_danger_title": "Removing the server",
@@ -955,7 +955,15 @@
     "check_status_not_available": "could not run",
     "check_status_ok": "passed",
     "check_status_warn": "warning",
-    "check_tcp_443": "Port 443 is open",
+    "check_tcp_443": "TCP 443 from the panel",
+    "check_client_mss": "Telemt MSS setting",
+    "transport_readings": "MSS and TLS",
+    "transport_readings_help": "The panel measures its own TCP connection. TCP options and path MTU can reduce the effective MSS. HAProxy sets the public MSS separately. Counters start when Telemt starts. Timeouts cover all handshake stages. A dash means no reading is available.",
+    "check_tcp_send_mss": "Send MSS from the panel to port 443, bytes",
+    "check_tls_clienthello_truncated": "Connection closed before the full ClientHello arrived",
+    "check_tls_clienthello_read_error": "ClientHello read error",
+    "check_tls_clienthello_len_out_of_bounds": "Invalid ClientHello length",
+    "check_handshake_timeouts": "Handshake timeouts across all transports",
     "check_tls_handshake": "TLS handshake",
     "check_tls_emulation": "TLS emulation is on",
     "check_tls_front_cache": "TLS masking profile",
@@ -1116,12 +1124,15 @@
     "diagnostics_export": "Export report",
     "remedy_default": "Look at the server logs, fix the error and run the check again.",
     "remedy_public_ip_match": "Point the domain A/AAAA record to this server IP.",
-    "remedy_tcp_443": "Allow incoming TCP 443 in the server firewall and hosting firewall.",
+    "remedy_tcp_443": "Check TCP 443 from the panel network and compare with another device.",
+    "remedy_probe_timeout": "The panel timed out. Check the route and access rules from the panel network.",
+    "remedy_probe_refused": "The connection was refused. Check the listener on this IP and port 443 and any rules that reject connections.",
+    "remedy_address": "From the panel network, test this address using the correct hostname and verify the certificate.",
     "remedy_certificate": "Check the hostname and Caddy certificate issuance logs.",
     "remedy_certificate_expiry": "Check certificate renewal and access to the ACME provider.",
     "remedy_service": "Open the server logs and see why the telemt service is not running.",
     "remedy_readiness": "Check Telegram upstream connectivity and WEB admission state.",
-    "remedy_caddy_service": "Check Caddy configuration and restart the service after fixing the error.",
+    "remedy_caddy_service": "Check that TGWP_CADDY_UNIT on the agent matches the Caddy unit, then review its status and logs.",
     "remedy_fake_tls_listener": "Check the configured Fake-TLS port and allow it through the firewall.",
     "remedy_tls_emulation": "Enable censorship.tls_emulation and restart telemt; this setting does not apply without a restart.",
     "remedy_tls_front_cache": "Check tls_front_dir, write access and whether the mask domain is reachable, then restart telemt.",
@@ -1738,7 +1749,7 @@
           },
           "tcp_443": {
             "name": "Port 443 (HTTPS)",
-            "what": "The port is open from outside - both the cover site and the clients' WEB connections go through it. If it is closed, the remaining probes are skipped."
+            "what": "The panel tests TCP 443 from its own network. If the connection fails, dependent checks are skipped. Phone connectivity may differ."
           },
           "tls_cert": {
             "name": "TLS certificate",
@@ -1765,7 +1776,7 @@
       },
       "nodes.detail": {
         "title": "Server page",
-        "intro": "Everything about one server on five tabs. A tproxy server has no Settings tab. \"Apply changes\" in the header sends the accumulated changes without waiting for the next cycle.",
+        "intro": "Available tabs depend on the engine and your role. A tproxy server has no Settings tab. “Apply changes” in the header sends pending changes immediately.",
         "fields": {
           "header": {
             "name": "Header",
@@ -1805,7 +1816,7 @@
           },
           "logs": {
             "name": "Service logs",
-            "what": "The panel shows no logs: read them on the server itself over SSH. Ready-made commands for the agent, telemt, caddy and tproxy are in the \"Server logs\" section of docs/runbook.md."
+            "what": "The owner and administrators can see the time, level and type of each event on the Logs tab. Choose a service and how many recent entries to load, then filter by level. For full logs over SSH, see the commands in the “Server logs” section of docs/runbook.md."
           },
           "delete": {
             "name": "Delete server",
@@ -1814,7 +1825,7 @@
         },
         "notes": {
           "1": "While the server is not connected, the top of Health says what to check on the server itself, and the rows with live data stay empty.",
-          "2": "A yellow status on a running server usually means one service is down: open Services on Health and read that service's logs on the server."
+          "2": "For a yellow status, open Services and Server checks on the Health tab. Compare the time of the failure with the events on the Logs tab."
         }
       },
       "nodes.listeners": {
@@ -2725,10 +2736,65 @@
     "project_title": "Project appearance",
     "project_description": "The active profile’s name, images and colors are visible to everyone using the panel."
   },
+  "node_logs": {
+    "title": "Service events",
+    "hint": "The agent classifies events by message text. Newest events appear first in your local time. Full logs are available over SSH.",
+    "auto": "Refresh every 10 s",
+    "service": "Service",
+    "lines": "Recent entries",
+    "level": "Level",
+    "count": "Showing {{visible}} of {{total}}",
+    "updated": "Updated {{when}}",
+    "empty": "This service has no entries yet.",
+    "no_matches": "No events at this level in the selected entries.",
+    "offline": "The agent is offline. Events will appear when it reconnects.",
+    "denied": "Only the owner and administrators can view logs.",
+    "unavailable": "This service log is unavailable. Check the agent connection and settings.",
+    "failed": "Could not load service events. Try refreshing the log.",
+    "services": {
+      "telemt": "Telemt",
+      "tproxy-server": "tproxy-server",
+      "mtproxy": "MTProxy",
+      "caddy": "Caddy",
+      "tgwp-agent": "Panel agent"
+    },
+    "levels": {
+      "all": "All levels",
+      "error": "Error",
+      "warning": "Warning",
+      "info": "Info",
+      "unknown": "Unknown"
+    },
+    "events": {
+      "started": "Service start",
+      "stopped": "Service stop",
+      "reloaded": "Configuration reload",
+      "ready": "Service ready",
+      "connected": "Connection established",
+      "disconnected": "Disconnected",
+      "timeout": "Request timed out",
+      "refused": "Connection refused",
+      "reset": "Connection reset",
+      "tls": "TLS connection",
+      "certificate": "Certificate",
+      "unknown_sni": "TLS rejected for an unknown server name (SNI)",
+      "connection_error": "Connection closed with an error",
+      "mss_configured": "Telemt configured TCP MSS",
+      "dns": "DNS lookup",
+      "upstream": "Upstream connection",
+      "auth": "Authentication",
+      "bind": "Address and port binding",
+      "permission": "Permissions",
+      "config": "Service configuration",
+      "resource": "Server resources",
+      "other": "Other event"
+    }
+  },
   "workspace": {
     "tab_overview": "Health",
     "tab_proxy": "Settings",
     "tab_site": "Cover site",
+    "tab_logs": "Logs",
     "tab_settings": "Maintenance",
     "node_navigation": "Server sections",
     "panel_settings": "Settings",
@@ -2864,14 +2930,14 @@
     "explain": {
       "a_record": "The server's domain does not resolve in DNS. Proxy links don't work until it does.",
       "public_ip_match": "The server's domain points at another IP address. Check the A record at your registrar.",
-      "tcp_443": "Port 443 on the server refuses connections. The cover site and the WEB proxy are unreachable.",
+      "tcp_443": "The panel could not connect to TCP 443. Compare with a test from another network.",
       "tls_handshake": "The server did not complete a TLS handshake on port 443. Usually Caddy or the certificate is at fault.",
       "certificate": "The site certificate does not match the server's domain, so HTTPS connections will be refused.",
       "certificate_expiry": "The site certificate is about to expire or has expired. Caddy normally renews it itself. If not, check the Caddy log on the server.",
       "fake_tls_listener": "The Fake-TLS port does not mask as the server's domain. Fake-TLS links may not work.",
       "https_response": "The site on the server's domain answers unexpectedly, with a redirect or an error.",
       "decoy_site": "The cover site returns an empty page. A stranger visiting the address sees nothing.",
-      "caddy_service": "The Caddy web server is not running. Without it the cover site and the WEB proxy are down.",
+      "caddy_service": "The agent could not confirm that the configured Caddy service is running. Check its unit name and status.",
       "http2": "The server did not negotiate HTTP/2. The WEB proxy still works, but slower.",
       "web_upstream": "Caddy cannot pass requests to telemt, so the WEB proxy is down.",
       "carrier_failures": "Some WEB proxy transports report failures. If there are many, the WEB link works poorly for some people.",

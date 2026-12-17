@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"tgwebproxy/internal/reliability"
@@ -33,11 +34,13 @@ const latencyWarnMs = 1000
 
 // Target is the node a pass runs against.
 type Target struct {
-	NodeID      uuid.UUID
-	Hostname    string
-	PublicIP    string
-	TLSDomain   string
-	ClassicPort int
+	NodeID        uuid.UUID
+	Hostname      string
+	PublicIP      string
+	TLSDomain     string
+	ClassicPort   int
+	ClientMSS     string
+	BehindHAProxy bool
 	// Telemt is false for a tproxy node, which has no WEB runtime and no Fake-TLS listener.
 	Telemt bool
 }
@@ -128,7 +131,7 @@ func (e *Engine) Run(ctx context.Context, t Target, trigger domain.DiagnosticsTr
 			}
 			probe, err := e.checker().ProbeTLS(ctx, 2*time.Second, key, "443", t.Hostname, nil)
 			if err != nil {
-				group.add(fail(key, "unreachable", "TLS check for this published address failed"))
+				group.add(probeFailure(key, "TLS check for this published address", err))
 			} else if probe.HostnameErr != nil {
 				group.add(fail(key, "certificate_mismatch", "certificate does not cover the hostname"))
 			} else {
@@ -151,6 +154,7 @@ type publicFacts struct {
 	dnsErr    error
 	tcpErr    error
 	tcpDone   bool
+	sendMSS   int
 	tls       nodecheck.TLSProbe
 	tlsErr    error
 	tlsDone   bool
@@ -194,7 +198,8 @@ func (e *Engine) probePublic(ctx context.Context, t Target) publicFacts {
 		return f
 	}
 
-	f.tcpDone, f.tcpErr = true, c.DialTCP(ctx, next(), t.Hostname, "443")
+	f.tcpDone = true
+	f.sendMSS, f.tcpErr = c.DialTCP(ctx, next(), t.Hostname, "443")
 	if f.tcpErr != nil {
 		return f
 	}
@@ -286,6 +291,19 @@ func dnsGroup(t Target, p publicFacts) domain.DiagnosticGroup {
 	return g.group()
 }
 
+// A probe reflects the path from the panel, including its container network.
+func probeFailure(key, probe string, err error) domain.DiagnosticCheck {
+	var netErr net.Error
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return fail(key, "refused", probe+" was refused: "+err.Error())
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return fail(key, "timeout", probe+" timed out: "+err.Error())
+	default:
+		return fail(key, "unreachable", probe+" failed: "+err.Error())
+	}
+}
+
 func transportGroup(t Target, p publicFacts) domain.DiagnosticGroup {
 	g := newGroup(domain.GroupTransport)
 	switch {
@@ -294,7 +312,7 @@ func transportGroup(t Target, p publicFacts) domain.DiagnosticGroup {
 	case !p.resolved():
 		g.add(na("tcp_443", "the hostname did not resolve"))
 	case p.tcpErr != nil:
-		g.add(fail("tcp_443", "", "port 443 refused the connection: "+p.tcpErr.Error()))
+		g.add(probeFailure("tcp_443", "TCP connection from the panel to port 443", p.tcpErr))
 	default:
 		g.add(ok("tcp_443", "open", "port 443 accepts connections"))
 	}
@@ -318,6 +336,9 @@ func transportGroup(t Target, p publicFacts) domain.DiagnosticGroup {
 		g.add(certExpiry(p.tls.NotAfter))
 	}
 
+	if t.Telemt {
+		g.add(sendMSSCheck(p))
+	}
 	g.add(fakeTLS(t, p))
 	return g.group()
 }
@@ -519,6 +540,10 @@ func telemtGroup(t Target, n nodeFacts) domain.DiagnosticGroup {
 		g.add(ok("agent_link", "online", "the node's agent is connected"))
 	}
 
+	if t.Telemt {
+		g.add(clientMSSCheck(t))
+		addHandshakeCounters(g, n)
+	}
 	detail := n.linkDetail()
 	if detail != "" {
 		g.add(na("service", detail))
@@ -617,6 +642,9 @@ var lifetimeCounters = map[string]bool{"tls_front_errors": true, "carrier_failur
 func LifetimeCounter(key string) bool { return lifetimeCounters[key] }
 
 func tlsFrontErrors(metrics telemt.WebMetrics) domain.DiagnosticCheck {
+	if enabled, known := metrics.CoreEnabled.Get(""); known && enabled != 1 {
+		return na("tls_front_errors", "Telemt core telemetry is disabled")
+	}
 	if !metrics.HandshakeFailures.Present {
 		return na("tls_front_errors", "the node reports no "+telemt.MetricHandshakeFailures+" family")
 	}

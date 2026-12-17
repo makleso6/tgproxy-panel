@@ -31,6 +31,13 @@ function CheckRow({ check, group, showDetail }: { check: DiagnosticCheck; group?
   const tone = CHECK_TONE[check.status] ?? 'neutral';
   const skipped = check.status === 'not_available';
   const problem = check.status === 'fail' || check.status === 'warn';
+  const isProbe = check.key === 'tcp_443' || group === 'public_addresses';
+  const remedy =
+    isProbe && (check.value === 'timeout' || check.value === 'refused')
+      ? `web.remedy_probe_${check.value}`
+      : group === 'public_addresses'
+        ? 'web.remedy_address'
+        : `web.remedy_${check.key}`;
 
   return (
     <li
@@ -57,7 +64,7 @@ function CheckRow({ check, group, showDetail }: { check: DiagnosticCheck; group?
           </span>
           {problem && (
             <span className="mt-1 text-label text-foreground">
-              {t(`web.remedy_${check.key}`, { defaultValue: t('web.remedy_default'), domain })}
+              {t(remedy, { defaultValue: t('web.remedy_default'), domain })}
             </span>
           )}
           {check.detail && (problem || showDetail) && (
@@ -116,6 +123,35 @@ const LATEST = 'latest';
 
 const PROBLEM_ORDER: Record<string, number> = { fail: 0, warn: 1 };
 
+const transportReadings = [
+  'client_mss',
+  'tcp_send_mss',
+  'tls_clienthello_truncated',
+  'tls_clienthello_read_error',
+  'tls_clienthello_len_out_of_bounds',
+  'handshake_timeouts',
+];
+
+function TransportReadings({ groups }: { groups: DiagnosticGroup[] }) {
+  const { t } = useTranslation();
+  const checks = new Map(groups.flatMap((group) => group.checks.map((check) => [check.key, check] as const)));
+  if (!checks.has('tcp_send_mss')) return null;
+
+  return (
+    <AdvancedSettings label={t('web.transport_readings')}>
+      <dl className="divide-y divide-hairline rounded-control border border-hairline px-4">
+        {transportReadings.map((key) => (
+          <div className="flex items-center justify-between gap-4 py-2 text-body" key={key}>
+            <dt>{t(`web.check_${key}`)}</dt>
+            <dd className="mono shrink-0 text-mono">{checks.get(key)?.value ?? '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-label text-mute">{t('web.transport_readings_help')}</p>
+    </AdvancedSettings>
+  );
+}
+
 /** A pass read problems first: what needs doing is listed, everything that passed waits behind a toggle. */
 function RunReport({ run }: { run: DiagnosticsRun }) {
   const { t } = useTranslation();
@@ -163,6 +199,7 @@ function RunReport({ run }: { run: DiagnosticsRun }) {
       )}
 
       <div className="flex flex-col gap-3 px-4 py-3">
+        <TransportReadings groups={run.groups} />
         {tally.passed > 0 && (
           <AdvancedSettings label={t('web.diagnostics_passed_toggle', { count: tally.passed })}>
             <GroupedChecks groups={run.groups} keep={(c) => c.status === 'ok'} />

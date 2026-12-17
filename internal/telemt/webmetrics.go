@@ -17,6 +17,9 @@ const (
 	MetricBridgeRecovery    = "telemt_web_bridge_recovery_events_total"
 	MetricTLSFrontDomains   = "telemt_tls_front_profile_domains"
 	MetricHandshakeFailures = "telemt_handshake_failures_by_class_total"
+	MetricHandshakeTimeouts = "telemt_handshake_timeouts_total"
+	MetricBadConnections    = "telemt_connections_bad_by_class_total"
+	MetricCoreEnabled       = "telemt_telemetry_core_enabled"
 	MetricConnections       = "telemt_connections_total"
 )
 
@@ -136,6 +139,9 @@ type WebMetrics struct {
 	BridgeRecovery    LabelCounters
 	TLSFrontDomains   LabelCounters
 	HandshakeFailures LabelCounters
+	HandshakeTimeouts LabelCounters
+	BadConnections    LabelCounters
+	CoreEnabled       LabelCounters
 	Connections       LabelCounters
 }
 
@@ -182,6 +188,12 @@ func (m *WebMetrics) markPresent(family string) {
 		m.TLSFrontDomains.Present = true
 	case MetricHandshakeFailures:
 		m.HandshakeFailures.Present = true
+	case MetricHandshakeTimeouts:
+		m.HandshakeTimeouts.Present = true
+	case MetricBadConnections:
+		m.BadConnections.Present = true
+	case MetricCoreEnabled:
+		m.CoreEnabled.Present = true
 	case MetricConnections:
 		m.Connections.Present = true
 	}
@@ -215,6 +227,12 @@ func (m *WebMetrics) add(family string, labels map[string]string, value float64)
 		setLabel(&m.TLSFrontDomains, labels["status"], value)
 	case MetricHandshakeFailures:
 		setLabel(&m.HandshakeFailures, labels["class"], value)
+	case MetricHandshakeTimeouts:
+		setLabel(&m.HandshakeTimeouts, "", value)
+	case MetricBadConnections:
+		setLabel(&m.BadConnections, labels["class"], value)
+	case MetricCoreEnabled:
+		setLabel(&m.CoreEnabled, "", value)
 	case MetricConnections:
 		setLabel(&m.Connections, "", value)
 	}

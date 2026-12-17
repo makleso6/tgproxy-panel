@@ -195,7 +195,7 @@ func (h *Handler) engineHealth(ctx context.Context) *agentv1.HealthReport {
 		return h.healthTelemt(ctx)
 	}
 	return h.withLoad(&agentv1.HealthReport{
-		RelayActive: h.unitActive(ctx, "tproxy-server"), MtproxyActive: h.unitActive(ctx, "mtproxy"), CaddyActive: h.unitActive(ctx, "caddy"),
+		RelayActive: h.unitActive(ctx, "tproxy-server"), MtproxyActive: h.unitActive(ctx, "mtproxy"), CaddyActive: h.unitActive(ctx, h.cfg.CaddyUnit),
 		Healthz: h.probe(ctx, "/healthz"), Readyz: h.probe(ctx, "/readyz"),
 		TproxyVersion: h.cfg.TProxyVersion, AgentVersion: Version,
 		UptimeSeconds: readUptime(), CpuPercent: readLoadPercent(), MemUsedPercent: readMemPercent(), DiskUsedPercent: diskPercent(h.siteDir()),

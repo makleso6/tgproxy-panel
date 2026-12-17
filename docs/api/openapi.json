@@ -8939,7 +8939,20 @@
             }
           },
           {
-            "description": "Comma-separated systemd service names; defaults to telemt or tproxy-server for the node engine.",
+            "description": "Use summary for a JSON snapshot containing event categories only. The legacy SSE stream contains raw journal lines.",
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "sse",
+              "enum": [
+                "sse",
+                "summary"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Summary accepts a single service: telemt or tproxy-server and mtproxy depending on engine, caddy, or tgwp-agent. Defaults to the proxy engine. SSE accepts comma-separated names.",
             "in": "query",
             "name": "services",
             "schema": {
@@ -8947,7 +8960,7 @@
             }
           },
           {
-            "description": "Initial log lines; invalid values fall back to 200.",
+            "description": "Summary accepts 1 to 500 events. Invalid SSE sizes fall back to 200.",
             "in": "query",
             "name": "lines",
             "schema": {
@@ -8958,7 +8971,7 @@
             }
           },
           {
-            "description": "1 streams new lines as server-sent events.",
+            "description": "1 streams new lines in SSE mode only.",
             "in": "query",
             "name": "follow",
             "schema": {
@@ -8973,13 +8986,81 @@
         "responses": {
           "200": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "event": {
+                            "enum": [
+                              "started",
+                              "stopped",
+                              "reloaded",
+                              "ready",
+                              "connected",
+                              "disconnected",
+                              "timeout",
+                              "refused",
+                              "reset",
+                              "tls",
+                              "certificate",
+                              "dns",
+                              "upstream",
+                              "auth",
+                              "bind",
+                              "permission",
+                              "config",
+                              "resource",
+                              "unknown_sni",
+                              "connection_error",
+                              "mss_configured",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "level": {
+                            "enum": [
+                              "error",
+                              "warning",
+                              "info",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "time": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "time",
+                          "level",
+                          "event"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              },
               "text/event-stream": {
                 "schema": {
                   "type": "string"
                 }
               }
             },
-            "description": "Success. Read-only tokens omit proxy secrets and subscription URLs from user records."
+            "description": "Admin or owner. Summary events are oldest first. Raw SSE access is limited to the agent's allowed units."
           },
           "400": {
             "content": {
@@ -9050,6 +9131,12 @@
               }
             },
             "description": "Internal server error."
+          },
+          "502": {
+            "description": "Could not read the node journal."
+          },
+          "503": {
+            "description": "Node offline or summaries unavailable for the selected service or agent."
           }
         },
         "summary": "Stream node logs",

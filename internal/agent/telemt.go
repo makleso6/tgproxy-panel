@@ -1294,7 +1294,7 @@ func (h *Handler) waitTelemtReady(ctx context.Context) error {
 // healthTelemt reports a telemt node.
 func (h *Handler) healthTelemt(ctx context.Context) *agentv1.HealthReport {
 	rep := &agentv1.HealthReport{
-		RelayActive: h.unitActive(ctx, "telemt"), MtproxyActive: true, CaddyActive: h.unitActive(ctx, "caddy"),
+		RelayActive: h.unitActive(ctx, "telemt"), MtproxyActive: true, CaddyActive: h.unitActive(ctx, h.cfg.CaddyUnit),
 		AgentVersion:  Version,
 		UptimeSeconds: readUptime(), CpuPercent: readLoadPercent(), MemUsedPercent: readMemPercent(),
 		DiskUsedPercent: diskPercent(h.siteDir()),

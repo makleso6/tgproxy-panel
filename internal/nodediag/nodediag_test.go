@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -263,6 +264,38 @@ func TestRunUnreachableNodeIsNotAllFailures(t *testing.T) {
 		if c := checkIn(t, run, domain.GroupTransport, key); c.Status != domain.CheckNotAvailable {
 			t.Errorf("%s = %s, want not_available", key, c.Status)
 		}
+	}
+}
+
+func TestPanelProbeFailure(t *testing.T) {
+	for _, tt := range []struct {
+		err  error
+		want string
+	}{
+		{context.DeadlineExceeded, "timeout"},
+		{syscall.ETIMEDOUT, "timeout"},
+		{syscall.ECONNREFUSED, "refused"},
+		{syscall.ENETUNREACH, "unreachable"},
+	} {
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			_, checker := frontServer(t)
+			checker.Dial = func(_ context.Context, network, _ string) (net.Conn, error) {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: tt.err}
+			}
+			e := &Engine{Checker: checker, Node: fakeNode{online: true, health: healthyHealth()}}
+			run := e.Run(t.Context(), telemtTarget(), domain.TriggerManual)
+			for _, c := range []domain.DiagnosticCheck{
+				checkIn(t, run, domain.GroupTransport, "tcp_443"),
+				checkIn(t, run, "public_addresses", "5.6.7.8"),
+			} {
+				if c.Status != domain.CheckFail || c.Value == nil || *c.Value != tt.want || !strings.Contains(detailOf(c), tt.err.Error()) {
+					t.Errorf("%s: expected %s for %v, got %+v", c.Key, tt.want, tt.err, c)
+				}
+				if tt.want != "refused" && strings.Contains(detailOf(c), "refused") {
+					t.Errorf("incorrect refusal: %s", detailOf(c))
+				}
+			}
+		})
 	}
 }
 

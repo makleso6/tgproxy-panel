@@ -173,7 +173,7 @@ func (c *Checker) checkDNS(ctx context.Context, timeout time.Duration, hostname,
 }
 
 func (c *Checker) checkTCP(ctx context.Context, timeout time.Duration, hostname, port, name string) Result {
-	if err := c.DialTCP(ctx, timeout, hostname, port); err != nil {
+	if _, err := c.DialTCP(ctx, timeout, hostname, port); err != nil {
 		return Result{Name: name, OK: false, Detail: err.Error()}
 	}
 	return Result{Name: name, OK: true, Detail: "connected"}
