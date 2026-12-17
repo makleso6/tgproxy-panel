@@ -84,6 +84,7 @@ type ApplyRequest struct {
 	TLSDomain   string
 	TLSDomains  []string
 	ClassicPort uint32
+	ClientMSS   string
 	PublicIP    string
 	// AdTag is the sponsor-channel tag; empty means no sponsor channel, not "no opinion".
 	AdTag string
@@ -105,6 +106,7 @@ type ApplyResult struct {
 	DeferredFields     []string
 	RestartRequired    bool
 	AppliedWebBasePath *string
+	AppliedClientMSS   string
 }
 
 type LogLine struct {

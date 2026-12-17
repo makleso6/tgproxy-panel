@@ -32,9 +32,9 @@ func TestApplyResultFromKeepsTransportError(t *testing.T) {
 }
 
 func TestApplyResultFromOKAndFailure(t *testing.T) {
-	ok := &agentv1.Response{Body: &agentv1.Response_Apply{Apply: &agentv1.ApplyResult{Ok: true, RestartedRelay: true, Log: "done"}}}
+	ok := &agentv1.Response{Body: &agentv1.Response_Apply{Apply: &agentv1.ApplyResult{Ok: true, RestartedRelay: true, Log: "done", AppliedClientMss: "tspu"}}}
 	res, err := applyResultFrom(ok, nil)
-	if err != nil || !res.OK || !res.RestartedRelay || res.Log != "done" {
+	if err != nil || !res.OK || !res.RestartedRelay || res.Log != "done" || res.AppliedClientMSS != "tspu" {
 		t.Fatalf("ok apply mapped wrong: %+v %v", res, err)
 	}
 	bad := &agentv1.Response{Body: &agentv1.Response_Apply{Apply: &agentv1.ApplyResult{Ok: false, RolledBack: true, Log: "boom"}}}

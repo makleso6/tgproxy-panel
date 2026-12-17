@@ -261,6 +261,9 @@ export interface Node {
   tls_domains: string[];
   /** Public port of the Fake-TLS listener. telemt only. */
   classic_port: number;
+  /** Desired MSS mode for Telemt's TCP listener, independent of any upstream HAProxy. */
+  client_mss: ClientMSS;
+  client_mss_supported: boolean;
   /** Absent on panels predating local HAProxy support. */
   behind_haproxy?: boolean;
   /** Sponsor-channel tag from @MTProxybot, or empty. telemt only. */
@@ -297,6 +300,9 @@ export interface Node {
 /** Simultaneous WEB sessions a telemt node admits; mirrors domain.WebCapacityPresets. */
 export type WebCapacity = 128 | 256 | 512 | 1024 | 2048;
 
+/** An empty value leaves the listener unmanaged. Only 'off' clears its MSS override. */
+export type ClientMSS = '' | 'off' | 'tspu';
+
 export interface CreateNodeInput {
   name: string;
   hostname: string;
@@ -316,6 +322,7 @@ export interface PatchNodeInput {
   tls_domain?: string;
   tls_domains?: string[];
   classic_port?: number;
+  client_mss?: ClientMSS;
   ad_tag?: string;
   web_capacity?: WebCapacity;
 }

@@ -23,6 +23,7 @@ import (
 	"tgwebproxy/internal/nodedriver"
 	"tgwebproxy/internal/nodesvc"
 	"tgwebproxy/internal/store/db"
+	"tgwebproxy/internal/telemt"
 	"tgwebproxy/internal/updates"
 )
 
@@ -69,8 +70,19 @@ type nodeJSON struct {
 	// WebCapacity is the chosen WEB session preset, null while the panel leaves telemt's own
 	// limits alone. The values the node runs with are in health.web_capacity and
 	// health.max_connections.
-	WebCapacity          *int `json:"web_capacity"`
-	WebCapacitySupported bool `json:"web_capacity_supported"`
+	WebCapacity          *int   `json:"web_capacity"`
+	WebCapacitySupported bool   `json:"web_capacity_supported"`
+	ClientMSS            string `json:"client_mss"`
+	ClientMSSSupported   bool   `json:"client_mss_supported"`
+}
+
+func clientMSSSupported(n db.Node) bool {
+	var caps nodedriver.TelemtCapabilities
+	if n.Engine != db.NodeEngineTelemt || json.Unmarshal(n.TelemtCapabilities, &caps) != nil {
+		return false
+	}
+	supported, _ := caps.Determined(telemt.CapClientMSS)
+	return supported
 }
 
 func (s *Server) nodeJSON(r *http.Request, n db.Node) nodeJSON {
@@ -100,6 +112,8 @@ func (s *Server) nodeJSONWithCount(r *http.Request, n db.Node, count int64) node
 		MaxProfiles: int(n.MaxProfiles), ProfileCount: int(count), Dirty: n.Dirty, DirtySince: n.DirtySince, LastSeenAt: n.LastSeenAt, LastApplyAt: n.LastApplyAt,
 		CreatedAt:            n.CreatedAt,
 		WebCapacitySupported: nodesvc.WebCapacitySupported(n),
+		ClientMSS:            n.ClientMss,
+		ClientMSSSupported:   clientMSSSupported(n),
 	}
 	if c := nodesvc.WebCapacityOf(n); c != 0 {
 		out.WebCapacity = &c
@@ -332,6 +346,7 @@ type patchNodeReq struct {
 	ClassicPort *int      `json:"classic_port"`
 	AdTag       *string   `json:"ad_tag"`
 	WebCapacity *int      `json:"web_capacity"`
+	ClientMSS   *string   `json:"client_mss"`
 }
 
 func (s *Server) handlePatchNode(w http.ResponseWriter, r *http.Request) {
@@ -386,6 +401,22 @@ func (s *Server) handlePatchNode(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	listeners := db.UpdateNodeParams{ID: n.ID, Name: n.Name, PublicIp: n.PublicIp, MaxProfiles: n.MaxProfiles, AcmeEmail: n.AcmeEmail}
+	if req.ClientMSS != nil {
+		mode := *req.ClientMSS
+		switch {
+		case n.Engine != db.NodeEngineTelemt:
+			validation(w, map[string]string{"client_mss": "client MSS requires a Telemt node"})
+			return
+		case mode != "" && mode != "tspu" && mode != "off":
+			validation(w, map[string]string{"client_mss": "expected an empty string, off or tspu"})
+			return
+		case mode != "" && mode != n.ClientMss && !clientMSSSupported(n):
+			validation(w, map[string]string{"client_mss": "update the agent and wait for it to report ClientMSS support"})
+			return
+		}
+		listeners.ClientMss = req.ClientMSS
+		dirty = dirty || mode != n.ClientMss
+	}
 	if req.TLSDomain != nil {
 		d := strings.ToLower(strings.TrimSpace(*req.TLSDomain))
 		if err := domain.ValidateHostname(d); err != nil {
@@ -470,9 +501,12 @@ func (s *Server) handlePatchNode(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var meta map[string]any
+	meta := map[string]any{}
+	if req.ClientMSS != nil && *req.ClientMSS != n.ClientMss {
+		meta["client_mss"] = *req.ClientMSS
+	}
 	if capacityChanged {
-		meta = map[string]any{"web_capacity": *req.WebCapacity}
+		meta["web_capacity"] = *req.WebCapacity
 	}
 	s.Audit(r.Context(), "node.update", "node", n.ID.String(), meta)
 	writeJSON(w, 200, s.nodeJSON(r, updated))

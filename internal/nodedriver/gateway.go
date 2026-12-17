@@ -54,7 +54,7 @@ func (g *Gateway) Apply(ctx context.Context, id uuid.UUID, req ApplyRequest) (Ap
 		ApplyProfiles: req.ApplyProfiles, MtproxySecrets: req.MTProxySecrets,
 		TlsDomain: req.TLSDomain, TlsDomains: req.TLSDomains, ClassicPort: req.ClassicPort, PublicIp: req.PublicIP,
 		AdTag: req.AdTag, WebPolicy: WebPolicyToProto(req.WebPolicy), ManagedWebHost: req.ManagedWebHost,
-		WebCapacity: req.WebCapacity, MaxProfiles: req.MaxProfiles,
+		WebCapacity: req.WebCapacity, MaxProfiles: req.MaxProfiles, ClientMss: req.ClientMSS,
 	}
 	for _, p := range req.Profiles {
 		pr.Profiles = append(pr.Profiles, ProfileToProto(p))
@@ -73,6 +73,7 @@ func applyResultFrom(resp *agentv1.Response, err error) (ApplyResult, error) {
 		res := ApplyResult{
 			OK: a.Ok, RestartedRelay: a.RestartedRelay, RestartedMTProxy: a.RestartedMtproxy, RolledBack: a.RolledBack,
 			Log: a.Log, DeferredFields: a.DeferredFields, RestartRequired: a.RestartRequired, AppliedWebBasePath: a.AppliedWebBasePath,
+			AppliedClientMSS: a.AppliedClientMss,
 		}
 		switch {
 		case err != nil:

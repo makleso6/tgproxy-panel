@@ -2461,6 +2461,7 @@ type ApplyRequest struct {
 	TlsDomains     []string               `protobuf:"bytes,10,rep,name=tls_domains,json=tlsDomains,proto3" json:"tls_domains,omitempty"`     // extra Fake-TLS domains; reconciled only when tls_domain is set
 	WebCapacity    uint32                 `protobuf:"varint,12,opt,name=web_capacity,json=webCapacity,proto3" json:"web_capacity,omitempty"` // WEB session preset for [web.limits]; 0 = leave the node's limits untouched
 	MaxProfiles    uint32                 `protobuf:"varint,13,opt,name=max_profiles,json=maxProfiles,proto3" json:"max_profiles,omitempty"` // the node's key cap; web.limits.max_profiles is kept above it, 0 = no opinion
+	ClientMss      string                 `protobuf:"bytes,14,opt,name=client_mss,json=clientMss,proto3" json:"client_mss,omitempty"`        // Fake-TLS listener only. Empty keeps the current setting, "off" disables it.
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2584,6 +2585,13 @@ func (x *ApplyRequest) GetMaxProfiles() uint32 {
 		return x.MaxProfiles
 	}
 	return 0
+}
+
+func (x *ApplyRequest) GetClientMss() string {
+	if x != nil {
+		return x.ClientMss
+	}
+	return ""
 }
 
 // UpdateTelemtRequest asks the node to replace its telemt binary with the build the panel
@@ -3366,6 +3374,7 @@ type ApplyResult struct {
 	DeferredFields     []string `protobuf:"bytes,6,rep,name=deferred_fields,json=deferredFields,proto3" json:"deferred_fields,omitempty"`
 	RestartRequired    bool     `protobuf:"varint,7,opt,name=restart_required,json=restartRequired,proto3" json:"restart_required,omitempty"`
 	AppliedWebBasePath *string  `protobuf:"bytes,8,opt,name=applied_web_base_path,json=appliedWebBasePath,proto3,oneof" json:"applied_web_base_path,omitempty"`
+	AppliedClientMss   string   `protobuf:"bytes,9,opt,name=applied_client_mss,json=appliedClientMss,proto3" json:"applied_client_mss,omitempty"` // Nonempty only when the agent reconciled a requested MSS mode.
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -3452,6 +3461,13 @@ func (x *ApplyResult) GetRestartRequired() bool {
 func (x *ApplyResult) GetAppliedWebBasePath() string {
 	if x != nil && x.AppliedWebBasePath != nil {
 		return *x.AppliedWebBasePath
+	}
+	return ""
+}
+
+func (x *ApplyResult) GetAppliedClientMss() string {
+	if x != nil {
+		return x.AppliedClientMss
 	}
 	return ""
 }
@@ -4265,7 +4281,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"\x0f\n" +
 	"\rHealthRequest\"\x14\n" +
-	"\x12GetProfilesRequest\"\xf2\x03\n" +
+	"\x12GetProfilesRequest\"\x91\x04\n" +
 	"\fApplyRequest\x12%\n" +
 	"\x0eapply_profiles\x18\x01 \x01(\bR\rapplyProfiles\x12-\n" +
 	"\bprofiles\x18\x02 \x03(\v2\x11.agent.v1.ProfileR\bprofiles\x12'\n" +
@@ -4283,7 +4299,9 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	" \x03(\tR\n" +
 	"tlsDomains\x12!\n" +
 	"\fweb_capacity\x18\f \x01(\rR\vwebCapacity\x12!\n" +
-	"\fmax_profiles\x18\r \x01(\rR\vmaxProfiles\"\xac\x01\n" +
+	"\fmax_profiles\x18\r \x01(\rR\vmaxProfiles\x12\x1d\n" +
+	"\n" +
+	"client_mss\x18\x0e \x01(\tR\tclientMss\"\xac\x01\n" +
 	"\x13UpdateTelemtRequest\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x10\n" +
@@ -4337,7 +4355,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\vreliability\x18\n" +
 	" \x01(\v2\x1d.agent.v1.ReliabilityResponseH\x00R\vreliability\x126\n" +
 	"\bfirewall\x18\v \x01(\v2\x18.agent.v1.FirewallStatusH\x00R\bfirewallB\x06\n" +
-	"\x04body\"\xcc\x02\n" +
+	"\x04body\"\xfa\x02\n" +
 	"\vApplyResult\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12'\n" +
 	"\x0frestarted_relay\x18\x02 \x01(\bR\x0erestartedRelay\x12+\n" +
@@ -4347,7 +4365,8 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x03log\x18\x05 \x01(\tR\x03log\x12'\n" +
 	"\x0fdeferred_fields\x18\x06 \x03(\tR\x0edeferredFields\x12)\n" +
 	"\x10restart_required\x18\a \x01(\bR\x0frestartRequired\x126\n" +
-	"\x15applied_web_base_path\x18\b \x01(\tH\x00R\x12appliedWebBasePath\x88\x01\x01B\x18\n" +
+	"\x15applied_web_base_path\x18\b \x01(\tH\x00R\x12appliedWebBasePath\x88\x01\x01\x12,\n" +
+	"\x12applied_client_mss\x18\t \x01(\tR\x10appliedClientMssB\x18\n" +
 	"\x16_applied_web_base_path\"!\n" +
 	"\vMetricsText\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"}\n" +

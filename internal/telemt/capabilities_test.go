@@ -57,7 +57,7 @@ func TestUnknownVersionLeavesCapabilitiesUnknownNotFalse(t *testing.T) {
 	if caps != (TelemtCapabilities{}) {
 		t.Fatalf("nothing may be claimed without evidence: %+v", caps)
 	}
-	if len(unknown.Names()) != 11 {
+	if len(unknown.Names()) != len(capabilityMinVersion) {
 		t.Fatalf("every capability must be unknown: %v", unknown.Names())
 	}
 	for _, name := range []string{CapWeb, CapWebDrain, CapCarrierLearningReset, CapMiddleProxy} {

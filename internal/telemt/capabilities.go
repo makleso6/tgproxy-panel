@@ -22,6 +22,7 @@ type TelemtCapabilities struct {
 	HttpUpstreamDecoy    bool
 	TLSEmulation         bool
 	MiddleProxy          bool
+	ClientMSS            bool
 }
 
 // Capability names, matching the TelemtCapabilities field names.
@@ -37,6 +38,7 @@ const (
 	CapHTTPUpstreamDecoy    = "HttpUpstreamDecoy"
 	CapTLSEmulation         = "TLSEmulation"
 	CapMiddleProxy          = "MiddleProxy"
+	CapClientMSS            = "ClientMSS"
 )
 
 // UnknownCapabilities holds the capabilities the probe could not settle. A capability listed
@@ -86,6 +88,7 @@ var capabilityMinVersion = map[string][3]int{
 	CapCarrierLearningReset: {3, 5, 7},
 	CapTLSEmulation:         {3, 5, 0},
 	CapMiddleProxy:          {3, 5, 0},
+	CapClientMSS:            {3, 5, 14},
 }
 
 type tri int8
@@ -193,6 +196,7 @@ func ComputeCapabilities(p CapabilityProbe) (TelemtCapabilities, UnknownCapabili
 		HttpUpstreamDecoy:    set(CapHTTPUpstreamDecoy),
 		TLSEmulation:         set(CapTLSEmulation),
 		MiddleProxy:          set(CapMiddleProxy),
+		ClientMSS:            set(CapClientMSS),
 	}
 	return caps, unknown
 }

@@ -64,6 +64,8 @@ function node(name: string, status: Node['status'], h?: NodeHealth): Node {
     tls_domain: `${name}.test`,
     tls_domains: [],
     classic_port: 8443,
+    client_mss: '',
+    client_mss_supported: false,
     ad_tag: '',
     telemt_version: '3.5.5',
     tproxy_version: '',

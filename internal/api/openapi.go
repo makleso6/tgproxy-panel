@@ -155,6 +155,10 @@ func openAPIRequest(route APIRoute) map[string]any {
 	case "PATCH /nodes/{id}":
 		schema = openAPISchema(reflect.TypeOf(patchNodeReq{}))
 		schema["properties"].(map[string]any)["classic_port"] = classicPortSchema(false)
+		schema["properties"].(map[string]any)["client_mss"] = apiSchema{
+			"type": "string", "enum": []string{"", "off", "tspu"},
+			"description": "Telemt Fake-TLS listener only. Omit to keep the panel setting. An empty string stops managing MSS and preserves the listener value. The off mode disables it and tspu selects 92 bytes. A listener change restarts Telemt. Behind HAProxy this affects only its connection to Telemt.",
+		}
 		schema["properties"].(map[string]any)["web_capacity"] = apiSchema{
 			"type": "integer", "enum": domain.WebCapacityPresets,
 			"description": "Simultaneous WEB sessions the telemt node admits; each preset also sets the matching [web.limits] and server.max_connections. Applying a change restarts telemt. Requires agent >=" + nodesvc.MinAgentForWebCapacity + " and Telemt >=3.5.14.",

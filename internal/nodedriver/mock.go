@@ -24,6 +24,7 @@ type mockNode struct {
 	tlsDomain   string
 	tlsDomains  []string
 	classicPort uint32
+	clientMSS   string
 	publicIP    string
 	deferred    []string
 
@@ -197,6 +198,11 @@ func (m *Mock) Apply(_ context.Context, id uuid.UUID, req ApplyRequest) (ApplyRe
 	if req.PublicIP != "" && req.PublicIP != n.publicIP {
 		n.publicIP = req.PublicIP
 		res.RestartedRelay = true
+	}
+	if req.ClientMSS != "" {
+		res.RestartedRelay = res.RestartedRelay || req.ClientMSS != n.clientMSS
+		n.clientMSS = req.ClientMSS
+		res.AppliedClientMSS = n.clientMSS
 	}
 	return res, nil
 }

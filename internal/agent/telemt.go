@@ -328,7 +328,8 @@ func cloneJSON[T any](v T) (T, error) {
 
 func (h *Handler) reconcileTelemtListeners(ctx context.Context, lg *applyLog, req *agentv1.ApplyRequest, rb *telemtRollback) (bool, error) {
 	wantDomain, wantPort := req.GetTlsDomain(), req.GetClassicPort()
-	if wantDomain == "" && wantPort == 0 {
+	mode := req.GetClientMss()
+	if wantDomain == "" && wantPort == 0 && mode == "" {
 		return false, nil
 	}
 	if wantDomain != "" && !validHostname(wantDomain) {
@@ -377,14 +378,20 @@ func (h *Handler) reconcileTelemtListeners(ctx context.Context, lg *applyLog, re
 		if currentListener["ip"] != "127.0.0.1" || currentListener["proxy_protocol"] != true {
 			return false, errors.New("HAProxy requires a loopback Telemt listener with PROXY protocol")
 		}
+	}
+	portChanged := !h.cfg.BehindHAProxy && wantPort != 0 && wantPort != curPort
+	// An explicit empty string opts out even if [server] sets a global MSS.
+	// A missing ApplyRequest value leaves custom listener settings alone.
+	wantMSS := mode
+	if mode == "off" {
+		wantMSS = ""
+	}
+	mssChanged := mode != "" && currentListener["client_mss"] != wantMSS
+	if !domainChanged && !extraChanged && !portChanged && !mssChanged {
 		return false, nil
 	}
-	portChanged := wantPort != 0 && wantPort != curPort
-	if !domainChanged && !extraChanged && !portChanged {
-		return false, nil
-	}
-	if portChanged && idx < 0 {
-		return false, errors.New("telemt config has no Fake-TLS listener to move")
+	if (portChanged || mssChanged) && idx < 0 {
+		return false, errors.New("telemt config has no Fake-TLS listener to update")
 	}
 
 	undo := map[string]any{}
@@ -401,13 +408,13 @@ func (h *Handler) reconcileTelemtListeners(ctx context.Context, lg *applyLog, re
 	general, _ := cfg["general"].(map[string]any)
 	links, _ := general["links"].(map[string]any)
 	_, haveLinkPort := links["public_port"]
-	if portChanged {
+	if portChanged || mssChanged {
 		prev, err := cloneJSON(listeners)
 		if err != nil {
 			return false, err
 		}
 		undo["server"] = map[string]any{"listeners": prev}
-		if haveLinkPort {
+		if portChanged && haveLinkPort {
 			undo["general"] = map[string]any{"links": map[string]any{"public_port": links["public_port"]}}
 		}
 	}
@@ -424,16 +431,26 @@ func (h *Handler) reconcileTelemtListeners(ctx context.Context, lg *applyLog, re
 			lg.f("censorship.tls_domains [%s] -> [%s]", strings.Join(curExtra, ", "), strings.Join(wantExtra, ", "))
 		}
 	}
-	if portChanged {
+	if portChanged || mssChanged {
 		next, err := cloneJSON(listeners)
 		if err != nil {
 			return true, err
 		}
 		lm, _ := next[idx].(map[string]any)
-		lm["port"] = wantPort
+		if portChanged {
+			lm["port"] = wantPort
+		}
+		if mssChanged {
+			lm["client_mss"] = wantMSS
+		}
 		if _, err := h.tm.PatchConfig(ctx, map[string]any{"server": map[string]any{"listeners": next}}, false); err != nil {
 			return true, fmt.Errorf("patch server.listeners: %w", err)
 		}
+		if mssChanged {
+			lg.f("fake-tls listener client_mss mode -> %s", mode)
+		}
+	}
+	if portChanged {
 		lg.f("fake-tls listener port %d -> %d", curPort, wantPort)
 		if haveLinkPort {
 			if _, err := h.tm.PatchConfig(ctx, map[string]any{"general": map[string]any{"links": map[string]any{"public_port": wantPort}}}, false); err != nil {
@@ -581,6 +598,11 @@ func (h *Handler) applyTelemt(ctx context.Context, req *agentv1.ApplyRequest) *a
 	}
 	if h.tm == nil {
 		return fail(errors.New("telemt engine is not configured"))
+	}
+	switch req.GetClientMss() {
+	case "", "off", "tspu":
+	default:
+		return fail(errors.New("invalid client MSS mode"))
 	}
 	if p := webPolicyFromProto(req.GetWebPolicy()); p != nil {
 		if err := p.Validate(); err != nil {
@@ -809,6 +831,7 @@ func (h *Handler) applyTelemt(ctx context.Context, req *agentv1.ApplyRequest) *a
 			return rollback(err)
 		}
 		res.AppliedWebBasePath = path
+		res.AppliedClientMss = req.GetClientMss()
 		res.Ok, res.Log = true, lg.b.String()
 		return res
 	}
@@ -854,6 +877,7 @@ func (h *Handler) applyTelemt(ctx context.Context, req *agentv1.ApplyRequest) *a
 		return rollback(err)
 	}
 	res.AppliedWebBasePath = path
+	res.AppliedClientMss = req.GetClientMss()
 	res.Ok, res.Log = true, lg.b.String()
 	return res
 }

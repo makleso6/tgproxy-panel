@@ -205,6 +205,7 @@ func capabilitiesToProto(caps telemt.TelemtCapabilities, unknown telemt.UnknownC
 		telemt.CapHTTPUpstreamDecoy:    caps.HttpUpstreamDecoy,
 		telemt.CapTLSEmulation:         caps.TLSEmulation,
 		telemt.CapMiddleProxy:          caps.MiddleProxy,
+		telemt.CapClientMSS:            caps.ClientMSS,
 	}
 	out := &agentv1.TelemtCapabilities{Supported: map[string]bool{}, Undetermined: unknown.Names()}
 	for name, v := range all {

@@ -6540,6 +6540,12 @@
                             "format": "int64",
                             "type": "integer"
                           },
+                          "client_mss": {
+                            "type": "string"
+                          },
+                          "client_mss_supported": {
+                            "type": "boolean"
+                          },
                           "connections": {
                             "format": "int64",
                             "nullable": true,
@@ -6829,6 +6835,12 @@
                         "classic_port": {
                           "format": "int64",
                           "type": "integer"
+                        },
+                        "client_mss": {
+                          "type": "string"
+                        },
+                        "client_mss_supported": {
+                          "type": "boolean"
                         },
                         "connections": {
                           "format": "int64",
@@ -7387,6 +7399,12 @@
                       "format": "int64",
                       "type": "integer"
                     },
+                    "client_mss": {
+                      "type": "string"
+                    },
+                    "client_mss_supported": {
+                      "type": "boolean"
+                    },
                     "connections": {
                       "format": "int64",
                       "nullable": true,
@@ -7616,6 +7634,15 @@
                     ],
                     "type": "integer"
                   },
+                  "client_mss": {
+                    "description": "Telemt Fake-TLS listener only. Omit to keep the panel setting. An empty string stops managing MSS and preserves the listener value. The off mode disables it and tspu selects 92 bytes. A listener change restarts Telemt. Behind HAProxy this affects only its connection to Telemt.",
+                    "enum": [
+                      "",
+                      "off",
+                      "tspu"
+                    ],
+                    "type": "string"
+                  },
                   "max_profiles": {
                     "format": "int64",
                     "nullable": true,
@@ -7679,6 +7706,12 @@
                     "classic_port": {
                       "format": "int64",
                       "type": "integer"
+                    },
+                    "client_mss": {
+                      "type": "string"
+                    },
+                    "client_mss_supported": {
+                      "type": "boolean"
                     },
                     "connections": {
                       "format": "int64",

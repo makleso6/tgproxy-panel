@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -1519,6 +1520,74 @@ func TestHAProxyKeepsPrivateListenerDuringProfileSync(t *testing.T) {
 	listeners[0].(map[string]any)["proxy_protocol"] = false
 	if res := h.Apply(t.Context(), req); res.Ok {
 		t.Fatal("accepted a backend without PROXY protocol")
+	}
+}
+
+func TestTelemtClientMSS(t *testing.T) {
+	for _, shared := range []bool{false, true} {
+		t.Run(fmt.Sprintf("behindHAProxy=%t", shared), func(t *testing.T) {
+			h, _, ft := telemtHandler(t, &fakeExec{})
+			h.cfg.BehindHAProxy = shared
+			ft.version = "3.5.17"
+			if !h.telemtCapabilities(t.Context()).Supported["ClientMSS"] {
+				t.Fatal("missing ClientMSS capability")
+			}
+			listeners := ft.listeners()
+			if shared {
+				listeners[0] = map[string]any{"transport": "mtproxy", "ip": "127.0.0.1", "port": float64(18443), "proxy_protocol": true}
+				ft.section("general")["links"].(map[string]any)["public_port"] = float64(443)
+			}
+			fake := listeners[0].(map[string]any)
+			fake["client_mss"] = "256"
+			before, err := cloneJSON(listeners)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := &agentv1.ApplyRequest{TlsDomain: "n1.example.com", ClassicPort: 8443}
+			if shared {
+				req.ClassicPort = 443
+			}
+			for _, step := range []struct {
+				mode, want string
+				restart    bool
+			}{{"", "256", false}, {"tspu", "tspu", true}, {"tspu", "tspu", false}, {"", "tspu", false}, {"off", "", true}, {"off", "", false}} {
+				req.ClientMss = step.mode
+				res := h.Apply(t.Context(), req)
+				if !res.Ok || res.RestartedRelay != step.restart || res.AppliedClientMss != step.mode {
+					t.Fatalf("mode %q: %+v", step.mode, res)
+				}
+				before[0].(map[string]any)["client_mss"] = step.want
+				if !reflect.DeepEqual(ft.listeners(), before) {
+					t.Fatalf("unexpected listeners: %v", ft.listeners())
+				}
+			}
+			_, _, patches, _ := ft.snapshot()
+			if len(patches) != 2 || strings.Contains(strings.Join(patches, ""), "public_port") {
+				t.Fatalf("expected two listener-only edits, got %v", patches)
+			}
+		})
+	}
+}
+
+func TestTelemtClientMSSRollback(t *testing.T) {
+	h, _, ft := telemtHandler(t, &fakeExec{failNth: "restart telemt", failNthCount: 1, failMsg: "job failed"})
+	before, err := cloneJSON(ft.listeners())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := h.Apply(t.Context(), &agentv1.ApplyRequest{ClientMss: "tspu"})
+	if res.Ok || !res.RolledBack || res.AppliedClientMss != "" || !reflect.DeepEqual(ft.listeners(), before) {
+		t.Fatalf("listener rollback failed: %+v", res)
+	}
+}
+
+func TestTelemtRejectsInvalidClientMSSBeforeWriting(t *testing.T) {
+	h, _, ft := telemtHandler(t, &fakeExec{})
+	req := &agentv1.ApplyRequest{ClientMss: "oops", ClassicPort: 9443, ApplyProfiles: true, Profiles: profiles("node", secretNode, "alice", secretK1)}
+	res := h.Apply(t.Context(), req)
+	_, writes, _, _ := ft.snapshot()
+	if res.Ok || len(writes) != 0 {
+		t.Fatalf("invalid mode changed the node: %v", writes)
 	}
 }
 

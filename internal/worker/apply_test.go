@@ -606,6 +606,52 @@ func TestApplyNodeRaisesAnAlertForDeferredConfig(t *testing.T) {
 	}
 }
 
+type legacyMSSDriver struct{ *nodedriver.Mock }
+
+func (d legacyMSSDriver) Apply(ctx context.Context, id uuid.UUID, req nodedriver.ApplyRequest) (nodedriver.ApplyResult, error) {
+	req.ClientMSS = "" // An older protobuf decoder discards field 14.
+	return d.Mock.Apply(ctx, id, req)
+}
+
+func TestClientMSSUnconfirmedDoesNotBlockKeys(t *testing.T) {
+	f := newTelemtFixture(t)
+	ctx := t.Context()
+	if _, err := f.st.Pool.Exec(ctx, "UPDATE nodes SET client_mss='tspu' WHERE id=$1", f.node.ID); err != nil {
+		t.Fatal(err)
+	}
+	k, err := f.keys.Create(ctx, keys.CreateInput{Label: "a", Type: domain.KeyPersonal, CarrierMode: "https", NodeIDs: []uuid.UUID{f.node.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mock := nodedriver.NewMock()
+	mock.SetOnline(f.node.ID, true)
+	check := func(driver nodedriver.Driver, wantAlerts int) {
+		t.Helper()
+		a := worker.NewApply(f.st, f.box, driver, time.Hour, slog.New(slog.DiscardHandler))
+		if err := a.ApplyNode(ctx, f.node.ID); err != nil {
+			t.Fatal(err)
+		}
+		alerts, err := f.st.Q.ListOpenAlerts(ctx)
+		if err != nil || len(alerts) != wantAlerts || (wantAlerts == 1 && alerts[0].Kind != "client_mss_unconfirmed") {
+			t.Fatalf("alerts %+v, want %d MSS warning(s), err %v", alerts, wantAlerts, err)
+		}
+	}
+	check(legacyMSSDriver{mock}, 1)
+	node, err := f.st.Q.GetNode(ctx, f.node.ID)
+	if err != nil || node.Dirty {
+		t.Fatalf("unexpected retry, dirty=%v, err %v", node.Dirty, err)
+	}
+	key, err := f.st.Q.GetKey(ctx, k.ID)
+	if err != nil || key.Status != db.KeyStatusActive {
+		t.Fatalf("key status %s, err %v", key.Status, err)
+	}
+	check(legacyMSSDriver{mock}, 1)
+	check(mock, 0)
+	if got := mock.Applied(f.node.ID); got[len(got)-1].ClientMSS != "tspu" {
+		t.Fatal("desired MSS lost after agent upgrade")
+	}
+}
+
 // An apply carries the values that were current when it was built. If the operator rotates the
 // secret while it is in flight, the success that comes back is a success for the old secret: the
 // node is serving the previous one. Marking the profile synced on that basis lets the key go

@@ -216,6 +216,13 @@ func (a *Apply) ApplyNode(ctx context.Context, nodeID uuid.UUID) error {
 		}
 		return fmt.Errorf("apply: %w", applyErr)
 	}
+	// A downgraded agent can apply the profiles and silently ignore the new
+	// protobuf field. Keep key changes live and surface the missing acknowledgement.
+	const mssWarning = "Agent did not confirm client_mss. Update the agent and reapply the settings."
+	mssUnconfirmed := des.Req.ClientMSS != "" && res.AppliedClientMSS != des.Req.ClientMSS
+	if mssUnconfirmed {
+		res.Log += "\n" + mssWarning
+	}
 	err = a.st.Tx(ctx, func(q *db.Queries) error {
 		if err := q.FinishApplyJob(ctx, db.FinishApplyJobParams{ID: job.ID, Status: db.ApplyStatusOk, Log: res.Log}); err != nil {
 			return err
@@ -248,6 +255,14 @@ func (a *Apply) ApplyNode(ctx context.Context, nodeID uuid.UUID) error {
 			return err
 		}
 		if err := recordDeferred(ctx, q, nodeID, res); err != nil {
+			return err
+		}
+		if mssUnconfirmed {
+			_, err := q.InsertAlertOnce(ctx, db.InsertAlertOnceParams{NodeID: nodeID, Kind: "client_mss_unconfirmed", Message: mssWarning})
+			if err != nil {
+				return err
+			}
+		} else if _, err := q.ResolveNodeAlerts(ctx, db.ResolveNodeAlertsParams{NodeID: nullUUID(nodeID), Kind: "client_mss_unconfirmed"}); err != nil {
 			return err
 		}
 		return q.ActivatePendingKeysForNode(ctx)

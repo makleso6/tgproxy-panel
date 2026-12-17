@@ -9,6 +9,7 @@ import { WebPolicyCard } from '@/components/web/WebPolicyCard';
 import { ENTER_CLASS } from '@/components/ui/motion';
 import { cn } from '@/lib/utils';
 
+import { NodeClientMSS } from './NodeClientMSS';
 import { NodeListenersCard } from './NodeListenersCard';
 import { NodeReliability } from './NodeReliability';
 import { NodeWebCapacity } from './NodeWebCapacity';
@@ -53,6 +54,9 @@ export function NodeProxyTab({ node, canEdit }: { node: Node; canEdit: boolean }
     <div className={cn(ENTER_CLASS, 'flex flex-col gap-4')}>
       <NodeListenersCard node={node} canEdit={canEdit} />
       <Panel>
+        <CollapsibleSection title={t('nodes.mss_title')} summary={t(`nodes.mss_${node.client_mss || 'unmanaged'}`)} keepMounted>
+          <NodeClientMSS key={`${node.id}:${node.client_mss}`} node={node} canEdit={canEdit} />
+        </CollapsibleSection>
         <CollapsibleSection title={t('web.policy_title')} summary={policy.text} tone={policy.tone} keepMounted>
           <WebPolicyCard nodeId={node.id} capability={capability} />
         </CollapsibleSection>

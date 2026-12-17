@@ -598,6 +598,7 @@ type Node struct {
 	TelemtWebAppliedBasePath    string      `json:"telemt_web_applied_base_path"`
 	TelemtWebCapacity           pgtype.Int4 `json:"telemt_web_capacity"`
 	BehindHaproxy               bool        `json:"behind_haproxy"`
+	ClientMss                   string      `json:"client_mss"`
 }
 
 type NodeBlocklist struct {

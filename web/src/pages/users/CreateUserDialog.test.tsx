@@ -28,6 +28,8 @@ function node(id: string, name: string, engine: Node['engine']): Node {
     tls_domain: '',
     tls_domains: [],
     classic_port: 0,
+    client_mss: '',
+    client_mss_supported: false,
     ad_tag: '',
     telemt_version: '',
     tproxy_version: '',
